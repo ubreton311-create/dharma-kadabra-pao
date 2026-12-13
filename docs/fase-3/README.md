@@ -18,10 +18,10 @@ en el código, no en esta carpeta.
 
 | Del paquete | En el sitio |
 |---|---|
-| `dk.css` (claro) | `app/fase3.css`, importado **solo** en `/tienda-nueva` y `/panel`. Renombres: `.mini`→`.dk-thumb`, `.cant`→`.dk-cant` |
+| `dk.css` (claro) | `app/fase3.css`, importado en `/tienda`. Renombres: `.mini`→`.dk-thumb`, `.cant`→`.dk-cant` |
 | `datos.js` (`PRODUCTOS`, `CITAS_EJEMPLO`) | `lib/data/demo-store.ts`, marcado como ejemplo en pantalla |
-| `Tienda.jsx` | `components/store/tienda-nueva.tsx` → `/tienda-nueva` |
-| `Panel.jsx` | `components/panel/panel.tsx` → `/panel` (protegido en el servidor) |
+| `Tienda.jsx` | `components/store/tienda-real.tsx` → **`/tienda`** (catálogo real de Prisma). `/tienda-nueva` se retiró al aprobarse el diseño |
+| `Panel.jsx` | Se retiró el `/panel` de prueba: su diseño vive ahora en `/dashboard/*` (`app/dashboard/dashboard.css`) |
 | `Menu.jsx` | `components/dk/site-header.tsx`: la cabecera única del sitio |
 | `Rituales.jsx` | `components/home/ciclo-lunar.tsx` (coordenadas a 2 decimales) |
 | `chakras3d.js` | `components/home/chakras-3d.js`, con la exposición de la fase 3 |
@@ -45,8 +45,14 @@ en el código, no en esta carpeta.
 
 ## Pendiente antes de publicar
 
-- Sustituir los datos de ejemplo de `/tienda-nueva` por el catálogo real y
-  decidir si reemplaza a `/tienda` (§4 del documento).
-- Que el panel real (`/dashboard/*`) adopte este diseño o que `/panel` lo
-  reemplace: hoy conviven y `/panel` es la vista previa.
+- ~~Sustituir los datos de ejemplo de `/tienda-nueva`~~ → hecho: `/tienda` ya usa
+  el diseño con el catálogo real. Falta confirmar el monto de envío gratis si
+  vuelve a mostrarse la barra de progreso (no se inventó: hoy no se muestra).
+- ~~Que el panel real (`/dashboard/*`) adopte este diseño~~: hecho. El reskin
+  claro de las 20 vistas del dashboard vive en `app/dashboard/dashboard.css` y
+  el `/panel` de vista previa se eliminó para no duplicar paneles.
+- Cobro con tarjeta: **no existe pasarela** en el repositorio. El cierre real es
+  el pedido asistido por WhatsApp (`NEXT_PUBLIC_STORE_WHATSAPP`) y el botón de
+  tarjeta está deshabilitado como «Próximamente». Si se quiere Stripe, es un
+  PR aparte: claves, webhook, conciliación de pedidos y avisos.
 - Confirmar precios, existencias, envío gratis y horario (09:00–18:00 vs 19:00).
