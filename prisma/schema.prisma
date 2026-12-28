@@ -99,6 +99,8 @@ model Customer {
   purchases      Purchase[]
   audioPurchases AudioPurchase[]
   memberships    Membership[]
+  // Fase 1 · Comunidad 2027: perfil extendido de la clienta (opcional).
+  memberProfile  MemberProfile?
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 }
@@ -130,6 +132,55 @@ model Membership {
 
   @@index([customerId, status])
   @@index([status, createdAt])
+}
+
+// ─── Fase 1 · Comunidad 2027 (aditivo, no destructivo) ──────────────────────
+// La identidad de /mi-cuenta es `Customer` (la misma de `Membership`), no el
+// `User` del equipo: por eso el perfil cuelga de `customerId`. Sin perfil, la
+// fila no existe y se crea al primer guardado desde /mi-cuenta/perfil.
+
+enum MemberProfileVisibility {
+  PUBLIC
+  MEMBERS
+  PRIVATE
+}
+
+model MemberProfile {
+  id                      String                  @id @default(cuid())
+  customerId              String                  @unique
+  customer                Customer                @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  displayName             String                  @default("")
+  bio                     String                  @default("")
+  avatarUrl               String?
+  interests               String[]                @default([])
+  visibility              MemberProfileVisibility @default(MEMBERS)
+  // Se marca al guardar el formulario por primera vez (fin del onboarding).
+  onboardingCompletedAt   DateTime?
+  createdAt               DateTime                @default(now())
+  updatedAt               DateTime                @updatedAt
+}
+
+// Catálogo de capacidades que la membresía puede conceder (ver
+// `lib/entitlements.ts`). `key` es el identificador estable que usa el código.
+model Entitlement {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  description String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// Qué capacidades otorga cada plan. `planKey` es el `plan` guardado en
+// `Membership` (hoy `MEMBERSHIP.id`, p. ej. "camino-completo").
+model PlanEntitlement {
+  id             String   @id @default(cuid())
+  planKey        String
+  entitlementKey String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([planKey, entitlementKey])
+  @@index([planKey])
 }
 
 model Product {

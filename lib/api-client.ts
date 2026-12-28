@@ -54,6 +54,8 @@ import {
   type UserResponse,
   type UsersResponse,
 } from "@/types/api";
+import type { EntitlementKey } from "@/lib/entitlements";
+import type { MemberProfileDto, MemberProfileValues } from "@/lib/member-profile";
 
 /* -------------------------------------------------------------------------- */
 /*  Núcleo                                                                    */
@@ -295,6 +297,34 @@ export const membershipsApi = {
       method: "PATCH",
       body: { action },
     });
+  },
+};
+
+/** Perfil extendido de la clienta · Fase 1 Comunidad 2027. */
+export const memberProfileApi = {
+  get() {
+    return request<{ profile: MemberProfileDto | null }>("/api/mi-cuenta/perfil");
+  },
+  update(payload: MemberProfileValues) {
+    return request<{ profile: MemberProfileDto }>("/api/mi-cuenta/perfil", {
+      method: "PUT",
+      body: payload,
+    });
+  },
+  uploadAvatar(file: File) {
+    const form = new FormData();
+    form.set("file", file);
+    return request<{ avatarUrl: string }>("/api/mi-cuenta/perfil/avatar", {
+      method: "POST",
+      form,
+    });
+  },
+};
+
+/** Capacidades vigentes según la membresía (`GET /api/me/entitlements`). */
+export const entitlementsApi = {
+  list() {
+    return request<{ entitlements: EntitlementKey[] }>("/api/me/entitlements");
   },
 };
 

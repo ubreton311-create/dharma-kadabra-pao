@@ -17,6 +17,7 @@ import { AccountPanel } from "@/components/dk/account/account-panel";
 import { CustomerAuth } from "@/components/dk/account/customer-auth";
 import { DkToastProvider, Kicker, SectionTitle } from "@/components/dk/ui";
 import { getCustomerSession } from "@/lib/customer-auth";
+import { FEATURES } from "@/lib/features";
 import { parseReadingPaymentOption } from "@/lib/data/services";
 import { paymentsReady } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
@@ -94,6 +95,7 @@ export default async function MiCuentaPage({
             membershipUntil={membershipUntil}
             canPay={paymentsReady()}
             paidNotice={params.pago === "ok"}
+            communityEnabled={FEATURES.COMMUNITY_ENABLED}
           />
         </section>
       </main>
