@@ -4,10 +4,15 @@ import { membershipPeriod } from "../../../../lib/data/membership";
 import { expireCheckout } from "../../../../lib/payments";
 import { prisma } from "../../../../lib/prisma";
 import { authorize } from "../../../../lib/rbac";
+import { registrarAuditoria } from "../../../../lib/audit";
 
 export const dynamic = "force-dynamic";
 
-const schema = z.object({ action: z.enum(["activate", "cancel"]) });
+const schema = z.object({
+  action: z.enum(["activate", "cancel"]),
+  /** Motivo opcional de la acción manual; queda en el registro de auditoría. */
+  reason: z.string().trim().max(500).optional().default(""),
+});
 
 /**
  * PATCH /api/memberships/:id · solo ADMIN.
@@ -41,6 +46,16 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       return NextResponse.json({ error: "La membresía ya cambió de estado. Recarga la página." }, { status: 409 });
     }
     await expireCheckout(membership.stripeSessionId);
+    await registrarAuditoria({
+      actorId: auth.principal.id,
+      actorEmail: auth.principal.email,
+      action: parsed.data.action === "activate" ? "MEMBERSHIP_ACTIVATE" : "MEMBERSHIP_CANCEL",
+      targetType: "membership",
+      targetId: membership.id,
+      customerId: membership.customerId,
+      reason: parsed.data.reason,
+      metadata: { newStatus: membership.status },
+    });
     return NextResponse.json({ membership: { id: membership.id, status: membership.status } });
   } catch (error) {
     console.error("Error al actualizar la membresía:", error);

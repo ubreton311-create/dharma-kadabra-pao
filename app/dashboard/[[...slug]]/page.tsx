@@ -80,7 +80,7 @@ export default async function DashboardRouter({
     case "marketing":
       return <MarketingPage />;
     case "membresias":
-      return <MembresiasDashboardPage />;
+      return <MembresiasDashboardPage searchParams={searchParams} />;
     case "planes":
       return <PlanesDashboardPage />;
     case "pagos":

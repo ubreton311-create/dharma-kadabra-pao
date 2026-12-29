@@ -23,7 +23,7 @@ const past = () => new Date(Date.now() - DAY);
 /** Estado mutable de la base falsa: cada prueba lo rearma desde cero. */
 let state;
 function freshState() {
-  state = { memberships: [], planEntitlements: [], entitlements: [] };
+  state = { memberships: [], planEntitlements: [], entitlements: [], grants: [] };
   globalThis.__entPrisma = globalThis.__entPrisma ?? {
     membership: {
       findMany: async ({ where }) =>
@@ -40,6 +40,10 @@ function freshState() {
         }
         return create;
       },
+    },
+    entitlementGrant: {
+      findMany: async ({ where }) =>
+        (state.grants ?? []).filter((g) => g.customerId === where.customerId),
     },
     entitlement: {
       upsert: async ({ create }) => {

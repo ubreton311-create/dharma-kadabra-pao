@@ -114,6 +114,8 @@ model Customer {
   communityNotificationsReceived CommunityNotification[] @relation("CommunityNotificationRecipient")
   communityNotificationsActed    CommunityNotification[] @relation("CommunityNotificationActor")
   communityModeration      CommunityModerator?
+  // Fase lógica PR A: entregas manuales de capacidades (dashboard).
+  entitlementGrants        EntitlementGrant[]
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 }
@@ -614,15 +616,32 @@ model CommunityInvite {
 }
 
 // Lista de espera para solicitudes que llegan sin invitación (§3).
+// Fase lógica PR A: la landing holística además guarda la ubicación ya
+// normalizada en columnas propias (aditivo: todo es nullable). La `note`
+// se conserva por compatibilidad con el formato histórico
+// `[red-holistica] nombre · ciudad · intención…` y por el panel de
+// comunidad que ya la lee. `source = "red-holistica"` distingue el origen;
+// `ciudadNorm` (minúsculas sin acentos, `ciudad|país`) es la clave de conteo.
 model CommunityWaitlist {
-  id        String         @id @default(cuid())
-  email     String         @unique
-  note      String         @default("")
-  status    WaitlistStatus @default(PENDING)
-  invitedAt DateTime?
-  createdAt DateTime       @default(now())
+  id           String         @id @default(cuid())
+  email        String         @unique
+  nombre       String?
+  ciudad       String?
+  ciudadNorm   String?
+  estadoRegion String?
+  pais         String?
+  zonaHoraria  String?
+  intencion    String?
+  consentAt    DateTime?
+  source       String         @default("")
+  note         String         @default("")
+  status       WaitlistStatus @default(PENDING)
+  invitedAt    DateTime?
+  createdAt    DateTime       @default(now())
 
   @@index([status, createdAt])
+  @@index([ciudadNorm, status])
+  @@index([source, ciudadNorm])
 }
 
 // Permiso de moderación acotado (§3): no da acceso al dashboard general.
@@ -666,4 +685,52 @@ model EmailOutbox {
 
   @@index([status, scheduledFor])
   @@index([category, createdAt])
+}
+
+// ─── Fase lógica PR A · entregas manuales y auditoría (aditivo) ─────────────
+// Entrega manual de UNA capacidad sin pasar por Stripe ni por la membresía
+// completa: la crea el dashboard con duración, motivo y actor. Se une a lo
+// que concede el plan vigente (ver `lib/entitlements.ts`); revocar pone
+// `revokedAt` y deja de contar al instante. Los campos de actor son una
+// foto (id + correo) para que el registro sobreviva aunque cambie el equipo.
+model EntitlementGrant {
+  id             String    @id @default(cuid())
+  customerId     String
+  customer       Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  entitlementKey String
+  reason         String    @default("")
+  startsAt       DateTime  @default(now())
+  endsAt         DateTime?
+  revokedAt      DateTime?
+  revokedById    String?
+  revokedByEmail String?
+  revokeReason   String    @default("")
+  grantedById    String?
+  grantedByEmail String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([customerId, entitlementKey])
+  @@index([entitlementKey, revokedAt])
+}
+
+// Registro de acciones sensibles del dashboard (altas, revocaciones,
+// decisiones): quién, cuándo, sobre qué y por qué. Es de solo escritura
+// desde la app; nadie edita ni borra filas desde la interfaz.
+model AuditLog {
+  id           String   @id @default(cuid())
+  actorKind    String   @default("staff")
+  actorId      String?
+  actorEmail   String?
+  action       String
+  targetType   String
+  targetId     String?
+  customerId   String?
+  reason       String   @default("")
+  metadata     Json     @default("{}")
+  createdAt    DateTime @default(now())
+
+  @@index([targetType, targetId])
+  @@index([customerId, createdAt])
+  @@index([createdAt])
 }

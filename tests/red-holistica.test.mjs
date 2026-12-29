@@ -135,8 +135,20 @@ test("con base disponible guarda el correo y la nota, sin cobrar ni enviar corre
   const db = dbFalsa();
   const resultado = await registrarEnLista(registro(), { db });
   assert.deepEqual(resultado, { ok: true, estado: "guardado" });
+  // PR A: además de la nota histórica, la fila guarda la ubicación en columnas.
   assert.deepEqual(db.filas, [
-    { email: "ana.perez@example.com", note: "[red-holistica] Ana · Tijuana · amor" },
+    {
+      email: "ana.perez@example.com",
+      nombre: "Ana",
+      ciudad: "Tijuana",
+      ciudadNorm: "tijuana|",
+      estadoRegion: "",
+      pais: "",
+      zonaHoraria: "",
+      intencion: "amor",
+      source: "red-holistica",
+      note: "[red-holistica] Ana · Tijuana · amor",
+    },
   ]);
 });
 

@@ -32,7 +32,20 @@ function numero(valor?: number): string {
   return valor == null ? "—" : valor.toLocaleString("es-MX");
 }
 
-export function MapaExpansion({ ciudades = ciudadesBase }: { ciudades?: Ciudad[] }) {
+function claveConteo(nombre: string, pais?: string): string {
+  const norm = (texto: string) =>
+    texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/\s+/g, " ");
+  return `${norm(nombre)}|${norm(pais ?? "")}`;
+}
+
+export function MapaExpansion({
+  ciudades = ciudadesBase,
+  conteos,
+}: {
+  ciudades?: Ciudad[];
+  /** Conteo real por ciudad desde la BD; `undefined` = sin lectura. */
+  conteos?: Record<string, number>;
+}) {
   const m = copy.mapa;
   const { ciudad, elegirCiudad, region, elegirRegion } = useSeleccion();
   const [consulta, setConsulta] = useState("");
@@ -182,7 +195,17 @@ export function MapaExpansion({ ciudades = ciudadesBase }: { ciudades?: Ciudad[]
                     </div>
                   )}
 
-                  <p className="rh-tu-estado">{m.enFormacion}</p>
+                  <p className="rh-tu-estado">
+                    {(() => {
+                      if (!conteos) return m.enFormacion;
+                      const total =
+                        conteos[claveConteo(ciudad.nombre, ciudad.pais)] ??
+                        (ciudad.pais ? undefined : conteos[claveConteo(ciudad.nombre, "")]);
+                      return total && total > 0
+                        ? m.enFormacionConteo.replace("{n}", String(total))
+                        : m.seDeLasPrimeras.replace("{ciudad}", ciudad.nombre);
+                    })()}
+                  </p>
                   <p className="rh-tu-nota">{m.tuCiudad.nota}</p>
 
                   <div className="rh-tu-pie">
@@ -221,7 +244,13 @@ export function MapaExpansion({ ciudades = ciudadesBase }: { ciudades?: Ciudad[]
 
                   <p className="rh-ciudad-estado">
                     <span aria-hidden="true" />
-                    {c.anfitriona ? m.anfitriona : m.enFormacion}
+                    {c.anfitriona
+                      ? m.anfitriona
+                      : c.espera != null && c.espera > 0
+                        ? m.enFormacionConteo.replace("{n}", String(c.espera))
+                        : conteos
+                          ? m.seDeLasPrimeras.replace("{ciudad}", c.nombre)
+                          : m.enFormacion}
                   </p>
                   <p className="rh-ciudad-meta">{c.zona}</p>
                   <p className="rh-enc">{c.encuentros.join(" · ")}</p>

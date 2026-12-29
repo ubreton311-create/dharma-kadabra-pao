@@ -96,7 +96,7 @@ export function ListaEspera({ endpoint = config.endpointWaitlist }: { endpoint?:
       const respuesta = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...registro, web: "" }),
+        body: JSON.stringify({ ...registro, consentimiento: datos.get("consentimiento") != null, web: "" }),
       });
 
       if (!respuesta.ok) throw new Error(String(respuesta.status));
