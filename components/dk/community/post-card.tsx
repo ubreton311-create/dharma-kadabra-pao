@@ -15,6 +15,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { communityApi } from "@/lib/api-client";
 import {
+  APPEAL_WINDOW_DAYS,
   COMMUNITY_REPORT_REASONS,
   REACTION_GLYPHS,
   REACTION_LABELS,
@@ -138,14 +139,18 @@ export function PostCard({
             <p className="mt-1 text-[13px] leading-relaxed text-dk-cafe">{post.moderationReason}</p>
           ) : null}
           <p className="mt-1 text-[12px] leading-relaxed text-dk-humo">
-            Solo tú puedes ver{" "}
-            {post.pending ? "esta publicación" : "esta publicación"} mientras se revisa.
+            {post.pending
+              ? "Solo tú puedes ver esta publicación mientras el equipo la revisa."
+              : "Solo tú y el equipo pueden verla. Nada se ha borrado."}
+          </p>
+          <p className="mt-1 text-[11.5px] leading-relaxed text-dk-humo/85">
+            Si no estás de acuerdo, puedes apelar durante los próximos {APPEAL_WINDOW_DAYS} días.
           </p>
           <button
             type="button"
             onClick={sendAppeal}
             disabled={appeal === "sending" || appeal === "sent"}
-            className="mt-2 text-[11px] font-semibold uppercase tracking-[.12em] text-dk-oro-tinta underline underline-offset-4 disabled:opacity-60"
+            className="mt-2.5 inline-flex min-h-[34px] items-center rounded-full border border-dk-oro/60 bg-white/70 px-3.5 text-[10px] font-semibold uppercase tracking-[.14em] text-dk-oro-tinta transition hover:border-dk-oro disabled:opacity-60"
           >
             {appeal === "sent" ? "Apelación enviada" : appeal === "sending" ? "Enviando…" : "Apelar esta decisión"}
           </button>

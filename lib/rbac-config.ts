@@ -68,7 +68,15 @@ export const ROLE_PERMISSIONS: Record<Role, RoleConfig> = {
         clean === "/dashboard/admin" ||
         clean.startsWith("/dashboard/admin/") ||
         clean === "/dashboard/marketing" ||
-        clean.startsWith("/dashboard/marketing/");
+        clean.startsWith("/dashboard/marketing/") ||
+        clean === "/dashboard/comunidad" ||
+        clean.startsWith("/dashboard/comunidad/") ||
+        clean === "/dashboard/reportes" ||
+        clean.startsWith("/dashboard/reportes/") ||
+        clean === "/dashboard/membresias" ||
+        clean.startsWith("/dashboard/membresias/") ||
+        clean === "/dashboard/academia" ||
+        clean.startsWith("/dashboard/academia/");
       return !isForbidden;
     },
   },

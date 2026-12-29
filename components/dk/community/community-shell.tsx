@@ -1,12 +1,14 @@
 /**
  * Marco visual del feed · Fase 2 Comunidad 2027.
  *
- * Una sola cabecera para las cuatro rutas (`/mi-cuenta/comunidad`,
- * `/grupos`, `/grupos/[slug]`, `/publicaciones/[id]`): misma navegación, mismo
- * regreso a Mi Cuenta y el contador de avisos sin leer.
+ * Una sola cabecera para las rutas del feed (`/mi-cuenta/comunidad`,
+ * `/grupos`, `/grupos/[slug]`, `/publicaciones/[id]`): arriba la navegación del
+ * espacio de miembro (la misma de `/mi-cuenta`), debajo la sub-navegación de la
+ * comunidad (Feed · Grupos · Círculos) y el contador de avisos sin leer.
  */
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { MemberNav } from "@/components/dk/member/member-nav";
 
 /**
  * `components/dk/ui.tsx` es un módulo de cliente: `cx` no se puede invocar
@@ -20,6 +22,7 @@ function cls(...values: Array<string | false | null | undefined>): string {
 const NAV = [
   { href: "/mi-cuenta/comunidad", label: "Feed" },
   { href: "/mi-cuenta/comunidad/grupos", label: "Grupos" },
+  { href: "/mi-cuenta/comunidad/circulos", label: "Círculos" },
 ] as const;
 
 export function CommunityShell({
@@ -40,43 +43,34 @@ export function CommunityShell({
   action?: ReactNode;
 }) {
   return (
-    <section className="px-[clamp(20px,6vw,104px)] pb-[clamp(64px,9vw,120px)] pt-[104px]">
-      <div className="mx-auto w-full max-w-[1000px]">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link
-            href="/mi-cuenta"
-            className="text-[12px] font-semibold text-dk-oro-tinta underline underline-offset-4"
-          >
-            ← Mi Cuenta
-          </Link>
+    <section className="pb-[clamp(64px,9vw,120px)] pt-[104px]">
+      <div className="mx-auto w-full max-w-[1000px] px-[clamp(20px,5vw,40px)]">
+        {/* Navegación del espacio de miembro: la misma que en /mi-cuenta. */}
+        <div className="mb-7 border-b border-dk-linea/70 pb-2">
+          <MemberNav variant="strip" unread={unread} />
+        </div>
 
-          <nav aria-label="Secciones de la comunidad" className="flex items-center gap-1 rounded-full border border-dk-linea bg-white/60 p-1">
-            {NAV.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active === item.href ? "page" : undefined}
-                className={cls(
-                  "rounded-full px-4 py-2 text-[10px] font-semibold uppercase tracking-[.16em] transition",
-                  active === item.href
-                    ? "bg-dk-oro text-dk-cafe"
-                    : "text-dk-humo hover:text-dk-oro-tinta",
-                )}
-              >
-                {item.label}
-              </Link>
-            ))}
-            <span
-              aria-label={`${unread} avisos sin leer`}
+        {/* Sub-navegación de la comunidad: feed, grupos y círculos. */}
+        <nav
+          aria-label="Secciones de la comunidad"
+          className="mb-6 flex flex-wrap items-center gap-1 rounded-full border border-dk-linea bg-white/60 p-1"
+        >
+          {NAV.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active === item.href ? "page" : undefined}
               className={cls(
-                "ml-1 inline-flex min-w-[26px] items-center justify-center rounded-full px-2 py-1 text-[10px] font-semibold",
-                unread > 0 ? "bg-dk-oro/25 text-dk-oro-tinta" : "text-dk-humo/50",
+                "rounded-full px-4 py-2 text-[10px] font-semibold uppercase tracking-[.16em] transition",
+                active === item.href
+                  ? "bg-dk-oro text-dk-cafe"
+                  : "text-dk-humo hover:text-dk-oro-tinta",
               )}
             >
-              {unread > 0 ? `✦ ${unread}` : "✦"}
-            </span>
-          </nav>
-        </div>
+              {item.label}
+            </Link>
+          ))}
+        </nav>
 
         <header className="mb-8 mt-7 flex flex-wrap items-end justify-between gap-4">
           <div>
