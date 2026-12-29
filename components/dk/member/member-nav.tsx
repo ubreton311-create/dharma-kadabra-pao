@@ -63,7 +63,11 @@ export function MemberNav({
       className={
         rail
           ? "-mx-1 flex snap-x snap-mandatory gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] lg:mx-0 lg:flex-col lg:gap-1 lg:overflow-visible lg:px-0 lg:pb-0"
-          : "-mx-[clamp(18px,5vw,56px)] flex gap-1.5 overflow-x-auto px-[clamp(18px,5vw,56px)] pb-1 [scrollbar-width:none]"
+          : // Móvil: carril con scroll nativo y `snap`, para que repose sin cortar una
+            // palabra; el degradado del borde derecho avisa de que hay más puertas.
+            // Desde `lg`: las ocho caben completas y, si el ancho aprieta, envuelven
+            // en una segunda línea centrada en vez de recortarse.
+            "-mx-[clamp(18px,5vw,56px)] flex snap-x snap-mandatory gap-1.5 overflow-x-auto px-[clamp(18px,5vw,56px)] pb-1 [mask-image:linear-gradient(to_right,#000_90%,transparent)] [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:justify-center lg:gap-x-1 lg:gap-y-2 lg:overflow-visible lg:px-0 lg:pb-0 lg:[mask-image:none]"
       }
     >
       {MEMBER_NAV.map((item) => {
@@ -80,7 +84,9 @@ export function MemberNav({
               "flex shrink-0 snap-start items-center gap-2 rounded-full border px-3.5 py-2 text-[11px] font-semibold transition duration-200",
               rail
                 ? "tracking-[.12em] lg:w-full lg:rounded-xl lg:px-3 lg:py-2.5 lg:text-[12px] lg:tracking-[.01em]"
-                : "tracking-[.12em]",
+                : // Tira horizontal: en escritorio baja el tracking y el aire lateral
+                  // para que las ocho etiquetas entren sin recortes.
+                  "tracking-[.12em] lg:px-2 lg:text-[12px] lg:tracking-[.04em]",
               isCurrent
                 ? "border-dk-oro bg-dk-oro/18 text-dk-cafe"
                 : "border-transparent text-dk-humo hover:border-dk-linea hover:bg-white/60 hover:text-dk-oro-tinta",

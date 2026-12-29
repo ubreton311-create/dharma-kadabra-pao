@@ -225,6 +225,61 @@ de miembro, panel de comunidad y `.env.example`), además de una nota en el
 informe de Fase 2 y la descripción del PR. Nombres de funciones y pruebas
 intactos: `tsc` 0, `npm test` 362/362, `build` OK.
 
+## 5 ter. Ajustes finos (PR visual posterior)
+
+Revisión con las pantallas ya en producción. Cuatro cambios, todos de
+presentación salvo la tarjeta de comunidad cerrada:
+
+1. **Navegación a 1440 px.** La tira de las ocho puertas se recortaba en
+   «PRIVACI…». En `MemberNav` (variante `strip`) el escritorio baja el aire
+   lateral (`lg:px-2`), el interletrado (`lg:tracking-[.04em]`) y la separación
+   (`lg:gap-x-1`): las ocho caben en los 920 px del contenedor de la comunidad
+   (916 px de etiquetas + 28 px de huecos = 944 → ahora 912). Si algún día no
+   cupieran, envuelven en una segunda línea centrada en vez de recortarse. En
+   móvil sigue el carril con scroll nativo, con `snap` para que repose alineado
+   y un degradado en el borde derecho que avisa de que hay más.
+
+2. **Densidad del hub.** `MemberCard` gana una versión densa por debajo de
+   `sm` (radio 20 px, `px-4 py-4`, título 1.15 rem, pie a `pt-3`) y las
+   descripciones se limitan a dos líneas (`line-clamp-2`) en todos los anchos.
+   Desde `sm` se conserva el aire de always. La rejilla del hub pasa a
+   `gap-2.5` en móvil y `sm:gap-3`. La descripción de la tarjeta de perfil se
+   acortó a dos líneas reales («Nombre visible, bio y privacidad») para no
+   perder información con el recorte.
+
+3. **Comunidad cerrada.** Con `FEATURE_DK_COMMUNITY` apagado,
+   `/mi-cuenta/comunidad` mostraba el hub otra vez y desde el menú parecía un
+   enlace roto. Ahora pinta `CommunityClosed` («La comunidad se abre con tu
+   membresía») con dos salidas y sin sub-navegación (`tabs={false}`), porque
+   «Grupos» tampoco tenía destino. La decisión vive en
+   `lib/community/page-guard-plan.ts` (función pura, 6 pruebas en
+   `tests/community-page-guard.test.mjs`): las rutas internas siguen
+   redirigiendo al hub, solo la puerta del menú explica.
+
+4. **Reportes.** Se queda con las cinco cifras clave (miembros activos,
+   publicaciones, reportes abiertos, membresías por vencer y uso de Cozy), cada
+   una con su nota de origen, y una raya donde no hubo lectura. Los desgloses
+   (en revisión, ocultas, moderadoras, invitaciones, lista de espera) se
+   retiraron de esta vista: siguen en `/dashboard/comunidad` y
+   `/dashboard/membresias`, enlazados desde la tarjeta «Dónde se actúa».
+   `StatGrid` acepta `columns` y reserva la altura de las etiquetas largas para
+   que los números queden alineados.
+
+### Un fallo del propio banco de capturas, corregido
+
+Las capturas de 1440 px del hub de la entrega anterior salieron **mal**: el
+script aplanaba `position: sticky|fixed` a `absolute` para evitar cabeceras
+duplicadas, y al sacar el carril lateral del grid de `MemberShell` el contenido
+se comprimía a ~120 px. El sitio estaba bien; la foto no. Se corrigió el script
+(ahora solo cierra el portal de Next y vuelve al inicio) y se regeneraron las
+tres capturas del hub de este documento. Las del dashboard no se vieron
+afectadas porque su sidebar no comparte grid con el contenido.
+
+Verificación de esta pasada: `npx tsc --noEmit` 0 · `npm test` **368/368** ·
+`npm run build` OK · nueve capturas nuevas con HTTP 200 y `overflow` 0 px, y
+comprobación de que la tira de navegación tiene `scrollWidth === clientWidth` y
+la última puerta dentro del carril a 1024, 1280 y 1440 px.
+
 ---
 
 ## 6. Límites conocidos

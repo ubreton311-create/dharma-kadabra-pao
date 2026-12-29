@@ -33,10 +33,16 @@ export function CommunityShell({
   title,
   subtitle,
   action,
+  tabs = true,
 }: {
   children: ReactNode;
   active?: string;
   unread?: number;
+  /**
+   * Con la comunidad todavía cerrada (flag apagado) la sub-navegación no tiene
+   * destino: `Grupos` volvería al hub. Ahí se apaga.
+   */
+  tabs?: boolean;
   eyebrow?: string;
   title: ReactNode;
   subtitle?: ReactNode;
@@ -51,26 +57,28 @@ export function CommunityShell({
         </div>
 
         {/* Sub-navegación de la comunidad: feed, grupos y círculos. */}
-        <nav
-          aria-label="Secciones de la comunidad"
-          className="mb-6 flex flex-wrap items-center gap-1 rounded-full border border-dk-linea bg-white/60 p-1"
-        >
-          {NAV.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={active === item.href ? "page" : undefined}
-              className={cls(
-                "rounded-full px-4 py-2 text-[10px] font-semibold uppercase tracking-[.16em] transition",
-                active === item.href
-                  ? "bg-dk-oro text-dk-cafe"
-                  : "text-dk-humo hover:text-dk-oro-tinta",
-              )}
-            >
-              {item.label}
-            </Link>
-          ))}
-        </nav>
+        {tabs ? (
+          <nav
+            aria-label="Secciones de la comunidad"
+            className="mb-6 flex flex-wrap items-center gap-1 rounded-full border border-dk-linea bg-white/60 p-1"
+          >
+            {NAV.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active === item.href ? "page" : undefined}
+                className={cls(
+                  "rounded-full px-4 py-2 text-[10px] font-semibold uppercase tracking-[.16em] transition",
+                  active === item.href
+                    ? "bg-dk-oro text-dk-cafe"
+                    : "text-dk-humo hover:text-dk-oro-tinta",
+                )}
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+        ) : null}
 
         <header className="mb-8 mt-7 flex flex-wrap items-end justify-between gap-4">
           <div>

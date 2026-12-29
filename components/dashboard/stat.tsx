@@ -8,8 +8,13 @@
 
 import type { ReactNode } from "react";
 
-export function StatGrid({ children }: { children: ReactNode }) {
-  return <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{children}</div>;
+export function StatGrid({ children, columns = 4 }: { children: ReactNode; columns?: 3 | 4 | 5 }) {
+  // Una cifra por fila en móvil, dos en tablet y `columns` en escritorio.
+  const wide = columns === 5 ? " xl:grid-cols-5" : columns === 3 ? " xl:grid-cols-3" : " xl:grid-cols-4";
+  // Con cinco columnas las etiquetas largas ocupan dos líneas: se reserva esa
+  // altura para que los números queden alineados entre tarjetas.
+  const balance = columns === 5 ? " [&>div>p:first-child]:min-h-[2.6em]" : "";
+  return <div className={`grid gap-3 sm:grid-cols-2${wide}${balance}`}>{children}</div>;
 }
 
 export function Stat({

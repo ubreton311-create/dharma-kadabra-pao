@@ -3,7 +3,8 @@
  *
  * Ruta privada: detrás de `FEATURE_DK_COMMUNITY`, sesión de clienta y
  * `COMMUNITY_ACCESS` (ver `lib/community/access.ts`). No hay versión pública:
- * con el flag apagado la ruta ni siquiera existe para nadie.
+ * con el flag apagado se explica que el círculo abre con la membresía, en vez
+ * de devolver al hub (desde el menú eso parecía un enlace roto).
  *
  * La primera página se pinta en el servidor; `FeedView` se encarga de publicar,
  * reaccionar y pedir «Ver más» sin recargar.
@@ -12,11 +13,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteHeader } from "@/components/dk/site-header";
 import { SiteFooter } from "@/components/dk/site-footer";
+import { CommunityClosed } from "@/components/dk/community/community-closed";
 import { CommunityDenied } from "@/components/dk/community/community-denied";
 import { CommunityNotice, CommunityShell } from "@/components/dk/community/community-shell";
 import { FeedView } from "@/components/dk/community/feed-view";
 import { DkToastProvider } from "@/components/dk/ui";
-import { guardCommunityPage } from "@/lib/community/page-guard";
+import { guardCommunityFeed } from "@/lib/community/page-guard";
 import { loadFeed, loadGroups, loadNotifications } from "@/lib/community/page-data";
 import { pageMetadata } from "@/lib/seo";
 
@@ -30,7 +32,24 @@ export const metadata: Metadata = pageMetadata({
 });
 
 export default async function ComunidadPage() {
-  const guard = await guardCommunityPage("/mi-cuenta/comunidad");
+  const guard = await guardCommunityFeed("/mi-cuenta/comunidad");
+
+  if (guard.kind === "feature-off") {
+    return (
+      <DkToastProvider>
+        <SiteHeader />
+        <main className="bg-dk-crema text-dk-cafe">
+          <CommunityShell
+            tabs={false}
+            title={<>El círculo <em className="italic text-dk-oro-tinta">privado.</em></>}
+          >
+            <CommunityClosed />
+          </CommunityShell>
+        </main>
+        <SiteFooter />
+      </DkToastProvider>
+    );
+  }
 
   if (guard.kind === "no-membership") {
     return (
