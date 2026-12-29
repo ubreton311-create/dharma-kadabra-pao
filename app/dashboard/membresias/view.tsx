@@ -189,6 +189,16 @@ export default async function MembresiasDashboardPage({
         </div>
       ) : null}
 
+      {FEATURES.FEATURE_DK_OPEN_BETA ? (
+        <div role="status" className="rounded-[26px] border border-dk-oro/60 bg-dk-oro/15 px-5 py-4 text-sm leading-6 text-dk-cafe">
+          <strong className="font-semibold">Modo beta abierto activo.</strong> Con{" "}
+          <code>FEATURE_DK_OPEN_BETA=true</code>, cualquier clienta con sesión válida entra a
+          comunidad, círculos, Academia, bitácora y memoria de Cozy sin membresía ni grant manual.
+          Stripe y los roles de staff (ADMIN/moderación) no cambian. Al apagar el flag, manda de
+          nuevo la membresía o el grant de cada quien.
+        </div>
+      ) : null}
+
       <StatGrid>
         <Stat label="Activas" value={count("ACTIVE")} hint="Con acceso a la comunidad hoy" tone="gold" />
         <Stat label="Por cobrar" value={count("PENDING")} hint="Solicitudes esperando pago" />

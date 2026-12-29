@@ -56,7 +56,7 @@ function freshState() {
 }
 
 freshState(); // la base falsa debe existir antes de importar el servicio
-const { canAccess, listEntitlements, seedEntitlementCatalog } = await import("../lib/entitlements.ts");
+const { ENTITLEMENT_KEYS, canAccess, listEntitlements, openBetaEnabled, seedEntitlementCatalog } = await import("../lib/entitlements.ts");
 
 const mapaTitan = (state) =>
   state.planEntitlements.push(
@@ -142,4 +142,55 @@ test("seedEntitlementCatalog siembra el catálogo y ambos planes anuales, idempo
   // TITAN_ANUAL y camino-completo × 4 claves, sin duplicados al resembrar.
   assert.equal(state.planEntitlements.length, 8);
   assert.ok(state.planEntitlements.every((row) => row.planKey === "TITAN_ANUAL" || row.planKey === "camino-completo"));
+});
+
+/* ------------------------- modo beta abierta ------------------------- */
+
+async function conOpenBeta(valor, fn) {
+  const previo = process.env.FEATURE_DK_OPEN_BETA;
+  if (valor === undefined) delete process.env.FEATURE_DK_OPEN_BETA;
+  else process.env.FEATURE_DK_OPEN_BETA = valor;
+  try {
+    return await fn();
+  } finally {
+    if (previo === undefined) delete process.env.FEATURE_DK_OPEN_BETA;
+    else process.env.FEATURE_DK_OPEN_BETA = previo;
+  }
+}
+
+test("beta abierta: con el flag, cualquier Customer con sesión tiene el catálogo completo sin membresía ni grants", async () => {
+  freshState(); // ni membresías ni grants
+  await conOpenBeta("true", async () => {
+    assert.equal(openBetaEnabled(), true);
+    assert.deepEqual(await listEntitlements("cualquiera"), [...ENTITLEMENT_KEYS]);
+    for (const key of ENTITLEMENT_KEYS) {
+      assert.equal(await canAccess("cualquiera", key), true, key);
+    }
+    // Sin identidad no hay acceso, ni con el flag encendido.
+    assert.equal(await canAccess("", "COMMUNITY_ACCESS"), false);
+    assert.deepEqual(await listEntitlements(""), []);
+  });
+});
+
+test("beta abierta: apagada o con valor inválido no concede nada (comportamiento de siempre)", async () => {
+  freshState();
+  await conOpenBeta(undefined, async () => {
+    assert.equal(openBetaEnabled(), false);
+    assert.equal(await canAccess("cualquiera", "COMMUNITY_ACCESS"), false);
+  });
+  await conOpenBeta("1", async () => {
+    assert.equal(openBetaEnabled(), false);
+    assert.equal(await canAccess("cualquiera", "COMMUNITY_ACCESS"), false);
+  });
+  await conOpenBeta("false", async () => {
+    assert.equal(await canAccess("cualquiera", "JOURNAL_PRIVATE"), false);
+  });
+});
+
+test("beta abierta: nunca concede claves fuera del catálogo (ADMIN_MODERATE sigue siendo de staff)", async () => {
+  freshState();
+  await conOpenBeta("true", async () => {
+    assert.equal(await canAccess("cualquiera", "ADMIN_MODERATE"), false);
+    assert.ok(!ENTITLEMENT_KEYS.includes("ADMIN_MODERATE"));
+  });
 });

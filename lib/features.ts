@@ -44,6 +44,11 @@
  *   holística en `/red-holistica` (alias `/conexiones`) y su lista de espera
  *   (`POST /api/waitlist`). Apagado, la ruta responde 404 y la banda de Home
  *   no se pinta: Home Génesis sigue intacta.
+ * - `FEATURE_DK_OPEN_BETA` (modo beta): encendido, `canAccess()` concede
+ *   `COMMUNITY_ACCESS`, `ACADEMIA_ACCESS`, `COZY_MEMORY` y `JOURNAL_PRIVATE`
+ *   a cualquier `Customer` con sesión válida, sin membresía ni grant manual.
+ *   No toca Stripe, RBAC ni la moderación de staff. Apagado (defecto), el
+ *   comportamiento es el de siempre: membresía/grants mandan.
  *
  * Nombres retirados: `NEXT_PUBLIC_COMMUNITY_ENABLED`,
  * `NEXT_PUBLIC_FEATURE_DK_COMMUNITY`, `NEXT_PUBLIC_ACADEMIA_ENABLED` y
@@ -65,7 +70,8 @@ export type FeatureKey =
   | "FEATURE_DK_COZY_MEMORY"
   | "FEATURE_DK_CIRCLES"
   | "FEATURE_DK_JOURNAL"
-  | "FEATURE_DK_HOLISTIC_LANDING";
+  | "FEATURE_DK_HOLISTIC_LANDING"
+  | "FEATURE_DK_OPEN_BETA";
 
 /** Todos los flags conocidos, en el orden en que se documentan. */
 export const FEATURE_KEYS: readonly FeatureKey[] = [
@@ -82,6 +88,7 @@ export const FEATURE_KEYS: readonly FeatureKey[] = [
   "FEATURE_DK_CIRCLES",
   "FEATURE_DK_JOURNAL",
   "FEATURE_DK_HOLISTIC_LANDING",
+  "FEATURE_DK_OPEN_BETA",
 ] as const;
 
 /** Valor por defecto de cada flag: apagado. */

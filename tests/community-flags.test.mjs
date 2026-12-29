@@ -34,12 +34,16 @@ test("existen los flags conocidos y todos nacen apagados", () => {
     "FEATURE_DK_CIRCLES",
     "FEATURE_DK_JOURNAL",
     "FEATURE_DK_HOLISTIC_LANDING",
+    "FEATURE_DK_OPEN_BETA",
   ]);
   assert.equal(Object.values(FEATURE_DEFAULTS).every((value) => value === false), true);
   assert.equal(readFeatureFlag("FEATURE_DK_COMMUNITY", {}), false);
   assert.equal(readFeatureFlag("FEATURE_DK_MODERATION", {}), false);
   // La landing de la red holística es producto, no fase: también nace apagada.
   assert.equal(readFeatureFlag("FEATURE_DK_HOLISTIC_LANDING", {}), false);
+  // La beta abierta también nace apagada: sin variable no concede nada.
+  assert.equal(readFeatureFlag("FEATURE_DK_OPEN_BETA", {}), false);
+  assert.equal(readFeatureFlag("FEATURE_DK_OPEN_BETA", { FEATURE_DK_OPEN_BETA: "1" }), false);
 });
 
 test("ningún flag de acceso se expone con NEXT_PUBLIC_", () => {
