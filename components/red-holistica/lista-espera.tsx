@@ -8,29 +8,60 @@
  * base de datos no está configurada (vista previa), el servidor responde
  * `almacenamiento: "temporal"` y aquí se dice exactamente eso.
  *
+ * Precarga: la ciudad (y, si la persona tocó el selector, la intención) llegan
+ * desde el Hero. La ciudad escrita a mano entra por «Otra ciudad» y viaja con
+ * estado, país y zona horaria cuando la persona los completó en el mapa.
+ *
  * Accesibilidad: campos con etiqueta, error en `role="alert"`, éxito en
  * `role="status"` + `aria-live`, y el botón se bloquea mientras envía para que
  * un doble clic no duplique el registro.
  */
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ciudadesBase,
   config,
   copy,
+  normalizar,
   ORDEN_INTENCIONES,
+  regiones,
   type Intencion,
   type Registro,
 } from "./landing-data";
+import { useSeleccion } from "./seleccion";
 import { Check } from "./simbolos";
 
 type Estado = "idle" | "enviando" | "ok" | "duplicado" | "temporal" | "error";
 
 export function ListaEspera({ endpoint = config.endpointWaitlist }: { endpoint?: string }) {
   const e = copy.espera;
+  const { ciudad: elegida, intencion: intencionElegida, intencionTocada } = useSeleccion();
   const [estado, setEstado] = useState<Estado>("idle");
   const [otra, setOtra] = useState(false);
+  const [otraTexto, setOtraTexto] = useState("");
+  const formRef = useRef<HTMLFormElement>(null);
 
   const enviando = estado === "enviando";
+
+  /* La intención solo se precarga si la persona la eligió: el valor por defecto
+     del hero es una muestra visual, no una decisión suya. */
+  useEffect(() => {
+    if (!intencionTocada) return;
+    const select = formRef.current?.elements.namedItem("intencion") as HTMLSelectElement | null;
+    if (select) select.value = intencionElegida;
+  }, [intencionElegida, intencionTocada]);
+
+  /* La ciudad del hero sí se precarga siempre: es explícita. */
+  useEffect(() => {
+    if (!elegida) return;
+    if (elegida.conocida) {
+      setOtra(false);
+      const select = formRef.current?.elements.namedItem("ciudad") as HTMLSelectElement | null;
+      if (select) select.value = elegida.nombre;
+    } else {
+      setOtra(true);
+      setOtraTexto(elegida.nombre);
+    }
+  }, [elegida]);
 
   async function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -47,13 +78,17 @@ export function ListaEspera({ endpoint = config.endpointWaitlist }: { endpoint?:
       return;
     }
 
-    const ciudadOtra = String(datos.get("ciudad_otra") ?? "").trim();
+    const ciudadFinal = (otra ? otraTexto : String(datos.get("ciudad") ?? "")).trim();
+    const mismaCiudad = Boolean(elegida) && normalizar(elegida?.nombre ?? "") === normalizar(ciudadFinal);
     const registro: Registro = {
       nombre: String(datos.get("nombre") ?? "").trim(),
       correo: String(datos.get("correo") ?? "").trim(),
-      ciudad: (otra ? ciudadOtra : String(datos.get("ciudad") ?? "")).trim(),
+      ciudad: ciudadFinal,
       intencion: String(datos.get("intencion") ?? "") as Intencion | "",
       origen: "red-holistica",
+      ...(mismaCiudad && elegida
+        ? { estado: elegida.estado, pais: elegida.pais, zona: elegida.zona }
+        : {}),
     };
 
     setEstado("enviando");
@@ -76,6 +111,7 @@ export function ListaEspera({ endpoint = config.endpointWaitlist }: { endpoint?:
       );
       form.reset();
       setOtra(false);
+      setOtraTexto("");
     } catch {
       setEstado("error");
     }
@@ -109,11 +145,22 @@ export function ListaEspera({ endpoint = config.endpointWaitlist }: { endpoint?:
 
         <form
           className="rh-form"
+          ref={formRef}
           onSubmit={enviar}
           data-rv
           style={{ ["--d" as string]: "120ms" }}
           noValidate={false}
         >
+          {elegida && (
+            <p className="rh-precarga">
+              <Check />
+              <span>
+                {e.precarga} <b>{elegida.nombre}</b>
+                <small>{e.precargaNota}</small>
+              </span>
+            </p>
+          )}
+
           <label>
             {e.campos.nombre}
             <input name="nombre" required autoComplete="given-name" minLength={2} maxLength={80} />
@@ -136,10 +183,16 @@ export function ListaEspera({ endpoint = config.endpointWaitlist }: { endpoint?:
               <option value="" disabled>
                 {e.campos.elige}
               </option>
-              {ciudadesBase.map((ciudad) => (
-                <option key={ciudad.id} value={ciudad.nombre}>
-                  {ciudad.nombre} · {ciudad.pais}
-                </option>
+              {regiones.map((region) => (
+                <optgroup key={region.id} label={region.nombre}>
+                  {ciudadesBase
+                    .filter((ciudad) => ciudad.region === region.id)
+                    .map((ciudad) => (
+                      <option key={ciudad.id} value={ciudad.nombre}>
+                        {ciudad.nombre} · {ciudad.pais}
+                      </option>
+                    ))}
+                </optgroup>
               ))}
               <option value="__otra">{e.campos.otra}</option>
             </select>
@@ -148,7 +201,14 @@ export function ListaEspera({ endpoint = config.endpointWaitlist }: { endpoint?:
           {otra && (
             <label>
               {e.campos.otraCampo}
-              <input name="ciudad_otra" required maxLength={80} autoFocus />
+              <input
+                name="ciudad_otra"
+                required
+                maxLength={80}
+                autoFocus
+                value={otraTexto}
+                onChange={(evento) => setOtraTexto(evento.currentTarget.value)}
+              />
             </label>
           )}
 

@@ -69,6 +69,26 @@ test("rechaza correo inválido, intención fuera de catálogo y nombre vacío", 
   assert.equal(nombre.success, false);
 });
 
+test("el registro acepta estado, país y zona horaria sin volverse obligatorio", () => {
+  const conLugar = registroHolisticoSchema.safeParse({
+    ...VALIDO,
+    ciudad: "Valle de Guadalupe",
+    estado: "Baja California",
+    pais: "México",
+    zona: "America/Tijuana",
+  });
+  assert.equal(conLugar.success, true);
+  assert.equal(conLugar.data.estado, "Baja California");
+  assert.equal(
+    notaDeRegistro(conLugar.data),
+    "[red-holistica] Ana · Valle de Guadalupe, Baja California · México · America/Tijuana · amor",
+  );
+  const sinLugar = registroHolisticoSchema.safeParse(VALIDO);
+  assert.equal(sinLugar.success, true);
+  assert.equal(sinLugar.data.estado, "");
+  assert.equal(notaDeRegistro(sinLugar.data), "[red-holistica] Ana · Tijuana · amor");
+});
+
 test("la nota de la fila lleva el origen y cabe en la columna", () => {
   const nota = notaDeRegistro({ nombre: "Ana", ciudad: "Tijuana", intencion: "tribu" });
   assert.equal(nota, "[red-holistica] Ana · Tijuana · tribu");
@@ -184,11 +204,21 @@ test("el copy no inventa cifras y cubre las cuatro intenciones", () => {
     assert.ok(copy.intenciones[intencion].t.length > 3);
     assert.equal(perfilesDemo[intencion].length, 3);
   }
-  assert.equal(ciudadesBase.length, 10);
+  // Cuatro olas: México semilla (con Rosarito, Ensenada y Mérida),
+  // Latinoamérica (con Santiago, Viña del Mar y Lima), Norteamérica y Europa.
+  assert.ok(ciudadesBase.length >= 20, "la red debe cubrir las cuatro olas");
+  const olas = new Set(ciudadesBase.map((ciudad) => ciudad.ola));
+  assert.deepEqual([...olas].sort(), [1, 2, 3, 4]);
   for (const ciudad of ciudadesBase) {
     assert.equal(ciudad.espera, undefined, "sin datos reales no se publican cifras");
     assert.equal(ciudad.circulos, undefined);
     assert.ok(ciudad.encuentros.length > 0);
+    assert.ok(ciudad.zona.includes("/"), `${ciudad.nombre} necesita zona horaria IANA`);
+    assert.ok(["mexico", "latam", "norteamerica", "europa"].includes(ciudad.region));
+  }
+  const nombres = ciudadesBase.map((ciudad) => ciudad.nombre);
+  for (const nombre of ["Rosarito", "Ensenada", "Mérida", "Santiago", "Viña del Mar", "Lima"]) {
+    assert.ok(nombres.includes(nombre), `falta ${nombre}`);
   }
   assert.equal(config.flag, "FEATURE_DK_HOLISTIC_LANDING");
   assert.equal(config.endpointWaitlist, "/api/waitlist");
