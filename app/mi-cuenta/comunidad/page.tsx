@@ -15,18 +15,11 @@ import { SiteHeader } from "@/components/dk/site-header";
 import { SiteFooter } from "@/components/dk/site-footer";
 import { CommunityClosed } from "@/components/dk/community/community-closed";
 import { CommunityDenied } from "@/components/dk/community/community-denied";
-import {
-  CommunityNotice,
-  CommunityShell,
-} from "@/components/dk/community/community-shell";
+import { CommunityNotice, CommunityShell } from "@/components/dk/community/community-shell";
 import { FeedView } from "@/components/dk/community/feed-view";
 import { DkToastProvider } from "@/components/dk/ui";
 import { guardCommunityFeed } from "@/lib/community/page-guard";
-import {
-  loadFeed,
-  loadGroups,
-  loadNotifications,
-} from "@/lib/community/page-data";
+import { loadFeed, loadGroups, loadNotifications } from "@/lib/community/page-data";
 import { pageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
@@ -48,12 +41,7 @@ export default async function ComunidadPage() {
         <main className="bg-dk-crema text-dk-cafe">
           <CommunityShell
             tabs={false}
-            title={
-              <>
-                El círculo{" "}
-                <em className="italic text-dk-oro-tinta">privado.</em>
-              </>
-            }
+            title={<>El círculo <em className="italic text-dk-oro-tinta">privado.</em></>}
           >
             <CommunityClosed />
           </CommunityShell>
@@ -68,14 +56,7 @@ export default async function ComunidadPage() {
       <DkToastProvider>
         <SiteHeader />
         <main className="bg-dk-crema text-dk-cafe">
-          <CommunityShell
-            title={
-              <>
-                El círculo{" "}
-                <em className="italic text-dk-oro-tinta">privado.</em>
-              </>
-            }
-          >
+          <CommunityShell title={<>El círculo <em className="italic text-dk-oro-tinta">privado.</em></>}>
             <CommunityDenied />
           </CommunityShell>
         </main>
@@ -99,11 +80,7 @@ export default async function ComunidadPage() {
         <CommunityShell
           active="/mi-cuenta/comunidad"
           unread={notifications.data.unread}
-          title={
-            <>
-              Tu <em className="italic text-dk-oro-tinta">círculo.</em>
-            </>
-          }
+          title={<>Tu <em className="italic text-dk-oro-tinta">círculo.</em></>}
           subtitle="Lo que comparten las clientas de la comunidad. Todo queda entre nosotras: nada de esto se publica fuera de tu cuenta."
         >
           {feed.failed ? (
@@ -126,9 +103,7 @@ export default async function ComunidadPage() {
                           className="inline-flex min-h-[38px] items-center rounded-full border border-dk-linea bg-white/70 px-4 text-[12px] font-semibold text-dk-cafe transition hover:border-dk-oro"
                         >
                           {group.name}
-                          <span className="ml-2 text-[11px] text-dk-humo/80">
-                            {group.memberCount}
-                          </span>
+                          <span className="ml-2 text-[11px] text-dk-humo/80">{group.memberCount}</span>
                         </Link>
                       </li>
                     ))}

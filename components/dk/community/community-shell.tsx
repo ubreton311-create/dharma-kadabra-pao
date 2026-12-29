@@ -86,13 +86,9 @@ export function CommunityShell({
               <span aria-hidden="true" className="h-px w-7 bg-dk-oro" />
               {eyebrow}
             </p>
-            <h1 className="font-serif text-[clamp(2rem,4vw,3.2rem)] leading-tight text-dk-cafe">
-              {title}
-            </h1>
+            <h1 className="font-serif text-[clamp(2rem,4vw,3.2rem)] leading-tight text-dk-cafe">{title}</h1>
             {subtitle ? (
-              <p className="mt-3 max-w-[56ch] text-[14px] leading-[1.75] text-dk-humo">
-                {subtitle}
-              </p>
+              <p className="mt-3 max-w-[56ch] text-[14px] leading-[1.75] text-dk-humo">{subtitle}</p>
             ) : null}
           </div>
           {action}
@@ -117,9 +113,7 @@ export function CommunityNotice({
   return (
     <div className="rounded-[26px] border border-dk-linea bg-white/70 px-6 py-10 text-center">
       <p className="font-serif text-2xl text-dk-cafe">{title}</p>
-      <p className="mx-auto mt-3 max-w-[46ch] text-[14px] leading-[1.75] text-dk-humo">
-        {body}
-      </p>
+      <p className="mx-auto mt-3 max-w-[46ch] text-[14px] leading-[1.75] text-dk-humo">{body}</p>
       {action ? <div className="mt-6 flex justify-center">{action}</div> : null}
     </div>
   );

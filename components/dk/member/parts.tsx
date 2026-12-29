@@ -155,18 +155,25 @@ export function MemberCard({
 }) {
   const body = (
     <>
-      <p className="text-[10px] font-semibold uppercase tracking-[.22em] text-dk-oro-tinta">{eyebrow}</p>
-      <h2 className="mt-1.5 font-serif text-[1.3rem] leading-snug text-dk-cafe">{title}</h2>
+      <p className="text-[9.5px] font-semibold uppercase tracking-[.2em] text-dk-oro-tinta sm:text-[10px] sm:tracking-[.22em]">
+        {eyebrow}
+      </p>
+      <h2 className="mt-1 font-serif text-[1.15rem] leading-snug text-dk-cafe sm:mt-1.5 sm:text-[1.3rem]">
+        {title}
+      </h2>
       {description ? (
-        <p className="mt-1.5 text-[13px] leading-[1.7] text-dk-humo">{description}</p>
+        <p className="mt-1 line-clamp-2 text-[12.5px] leading-[1.6] text-dk-humo sm:mt-1.5 sm:text-[13px] sm:leading-[1.7]">
+          {description}
+        </p>
       ) : null}
       {children}
-      {footer ? <div className="mt-auto pt-4">{footer}</div> : null}
+      {footer ? <div className="mt-auto pt-3 sm:pt-4">{footer}</div> : null}
     </>
   );
 
   const classes = cx(
-    "group flex h-full flex-col rounded-[24px] border px-5 py-5 transition duration-300",
+    // Móvil: tarjeta densa (menos aire, mismo orden). Desde `sm`: el aire de siempre.
+    "group flex h-full flex-col rounded-[20px] border px-4 py-4 transition duration-300 sm:rounded-[24px] sm:px-5 sm:py-5",
     tone === "feature"
       ? "border-dk-oro/45 bg-[linear-gradient(160deg,rgba(255,255,255,.92),rgba(248,244,238,.9))]"
       : "border-dk-linea bg-white/60",

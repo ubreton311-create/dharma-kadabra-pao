@@ -157,7 +157,7 @@ export default async function MiCuentaPage({
             </div>
           </header>
 
-          <section aria-label="Resumen de tu espacio" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <section aria-label="Resumen de tu espacio" className="grid gap-2.5 sm:grid-cols-2 sm:gap-3 xl:grid-cols-3">
             <MemberCard
               tone="feature"
               eyebrow="Membresía"
@@ -221,7 +221,7 @@ export default async function MiCuentaPage({
                 <>
                   {session.email}
                   <br />
-                  Nombre visible, bio y visibilidad en la comunidad privada.
+                  Nombre visible, bio y privacidad.
                 </>
               }
               footer={
