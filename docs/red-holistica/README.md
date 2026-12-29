@@ -51,10 +51,10 @@ Génesis no se reescribió.
 
 | # | Sección | Qué hace |
 | --- | --- | --- |
-| 1 | **Hero** | Portada a pantalla completa, rueda geométrica y constelación con las cuatro intenciones. Parallax de tres capas en CSS (`--sy` × `--par`). |
+| 1 | **Hero** | Portada editorial: ruta dorada América→Mundo (Tijuana/Rosarito → CDMX → Bogotá → Santiago → Buenos Aires → Miami → Madrid → Mundo) con parallax suave, selector rápido de intención que enciende la ruta, mini-buscador de ciudad que precarga la lista de espera y franja de confianza por regiones. |
 | 2 | **Manifiesto** | Texto fijo a la izquierda; cuatro frases numeradas que aparecen al entrar y la comparativa *Redes de ruido / Red de presencia*. |
 | 3 | **Match holístico** | Tres pasos + demo real: selector de intención (`radiogroup` con flechas), pila de tarjetas con arrastre (>90 px) y botones *Pasar / Me interesa*. Nada viaja al servidor. |
-| 4 | **Ciudades** | Sección anclada: el scroll vertical mueve la pista en horizontal, de Tijuana a Lisboa y al mundo, con barra de ruta y leyenda. |
+| 4 | **Ciudades** | Carrusel editorial con snap (sin pinned: nunca secuestra el scroll vertical). 25 ciudades semilla en 4 olas, filtros por región, buscador universal sin acentos y tarjeta dinámica «Tu ciudad» (de catálogo o en formación). Cierra «Mundo». |
 | 5 | **Círculos** | Carrusel con `scroll-snap` (ratón, trackpad, teclado y touch). |
 | 6 | **Cozy IA** | Qué hace, tres límites explícitos, conversación de ejemplo con fuentes y controles de privacidad (checkbox nativos). |
 | 7 | **Academia** | Cursos, práctica y bitácora privada + cita de cierre. |
@@ -64,7 +64,11 @@ Génesis no se reescribió.
 ### Capturas
 
 Retratos completos cosidos desde capturas de viewport (reduced-motion, sin
-cabecera fija para que la costura sea limpia):
+cabecera fija para que la costura sea limpia). Las capturas actuales son de la
+v1; la v2 (Hero con ruta, carrusel con Rosarito/Mérida/Santiago y tarjeta
+«Tu ciudad», FAQ y navbar sobre oscuro) se verifica desde el Preview de
+Vercel —en el sandbox de desarrollo no hay navegador disponible para
+descargar, así que no se fabrican imágenes de respaldo—:
 
 | 1440 | 768 | 360 |
 | --- | --- | --- |
@@ -107,8 +111,11 @@ Más piezas en [`./capturas`](./capturas):
 | Honeypot relleno | 202 | `{ ok, almacenamiento: "descartado" }` | (no se guarda nada) |
 
 - La tabla es la que ya existe: `CommunityWaitlist` (`email` único + `note`).
-  La nota guarda `[red-holistica] nombre · ciudad · intención`, así que el panel
-  puede filtrar por origen y priorizar por ciudad sin migración nueva.
+  La nota guarda `[red-holistica] nombre · ciudad · intención` y, cuando la
+  visitante la escribe, `· estado/región · país · zonaHoraria`, así que el panel
+  puede filtrar por origen, ciudad y país sin migración nueva. El formulario
+  acepta cualquier ciudad del mundo (con sugerencias del catálogo, países y
+  zonas IANA) y llega precargado desde el buscador del Hero (`?ciudad=…`).
 - Sin `DATABASE_URL`, los registros viven en memoria del proceso (tope de 500,
   sin repetir correos) y el log solo escribe el correo enmascarado.
 - **No se añadió ninguna columna ni migración.** Conectar los círculos y la
@@ -134,13 +141,15 @@ Más piezas en [`./capturas`](./capturas):
 
 - Un solo `h1`; nueve `h2` (una por sección); jerarquía sin saltos.
 - Foco visible (`outline` bronce, oro en fondos oscuros) en enlaces, chips,
-  botones, tarjeta arrastrable, visor del mapa, formulario y acordeón.
+  botones, tarjeta arrastrable, visor del mapa con sus controles, formulario y acordeón.
 - FAQ con `aria-expanded` / `aria-controls`; el panel cerrado usa `hidden`.
 - Selector de intención como `radiogroup` con flechas, Home y End.
 - Demo y formulario anuncian resultados en `role="status"` / `role="alert"`.
-- `prefers-reduced-motion`: sin parallax, sin sección anclada (el mapa pasa a
-  carrusel con scroll nativo), sin reveals, sin animaciones. Todo el contenido
+- `prefers-reduced-motion`: sin parallax, sin reveals y sin animaciones de la
+  ruta (el mapa ya es carrusel nativo en todos los anchos). Todo el contenido
   queda visible también sin JavaScript (la clase `.rh-js` se añade al montar).
+- Navbar siempre sobre fondo crema casi opaco (con sombra al hacer scroll):
+  legible sobre secciones oscuras sin cortes; a 360 px el logo se compacta.
 
 ---
 
@@ -149,8 +158,9 @@ Más piezas en [`./capturas`](./capturas):
 | Comprobación | Resultado |
 | --- | --- |
 | `npx tsc --noEmit` | limpio |
-| `npm run build` (flag encendido) | compila; `/red-holistica` 8.73 kB · 115 kB first load |
-| `npm test` | 382 pruebas, 382 en verde |
+| `npm run build` (flag encendido) | compila; `/red-holistica` 16.6 kB · 123 kB first load |
+| Revisión v2 (Hero/mapa/FAQ) | HTML SSR verificado: ruta completa, 6 FAQ, 25 ciudades sin cifras inventadas, `data-hz` retirado; rutas existentes 200 y waitlist 202 `temporal` sin base; flag apagado → 404 en ruta y API |
+| `npm test` | 390 pruebas, 390 en verde (contrato de olas, buscador y estados honestos) |
 | Chromium 1440 / 768 / 360 | `scrollWidth === innerWidth` en los tres; 0 errores de consola |
 | Reveals | 27/27 elementos revelados al recorrer la página |
 | `prefers-reduced-motion` | sin desbordes; mapa en carrusel; contenido completo visible |
@@ -175,11 +185,13 @@ lib/features.ts                     + FEATURE_DK_HOLISTIC_LANDING
 components/red-holistica/
   landing-data.ts                   copy ES, ciudades, perfiles, config
   simbolos.tsx                      glifos SVG (sin fuentes exóticas)
-  scroll-fx.tsx                     barra de progreso, reveals y mapa anclado
+  scroll-fx.tsx                     barra de progreso, reveals y sombra de navbar
   match-demo.tsx                    selector + swipe (solo cliente)
   lista-espera.tsx                  formulario (solo cliente)
   faq.tsx                           acordeón (solo cliente)
-  secciones.tsx                     hero, manifiesto, mapa, círculos, cozy…
+  hero.tsx                          ruta dorada, selector de intención y buscador de ciudad (cliente)
+  mapa.tsx                          carrusel de ciudades por olas + buscador universal (cliente)
+  secciones.tsx                     navbar, manifiesto, círculos, cozy, academia, cierre y pie
   red-holistica.tsx                 composición (Server Component)
   red-holistica.css                 estilos con prefijo `rh-`
 components/dk/holistic-invite.tsx   banda de Home (solo con el flag)
@@ -200,15 +212,19 @@ docs/red-holistica/                 esta guía + capturas
 2. **Cifras por ciudad.** `espera` y `circulos` son opcionales: hoy no se pasa
    ninguna, así que no se muestra ningún número. Cuando existan datos reales,
    `ciudades` acepta ambos campos y la tarjeta los pinta.
-3. **Orden de ciudades.** Se respeta la lista del brief (México → Colombia →
-   Argentina → Miami → Madrid → Lisboa). Si Miami debe ir antes que el cono sur,
-   se cambia el arreglo en `landing-data.ts` y nada más.
-4. **Respuesta a «¿Es solo para mujeres?».** Se redactó una versión abierta a
+3. **Orden de ciudades.** Cuatro olas: México semilla (7) → Latinoamérica (8) →
+   Norteamérica hispana (5) → Europa y Mundo (5 + tarjeta Mundo). La ruta del
+   Hero sigue el orden editorial Tijuana/Rosarito → CDMX → Bogotá → Santiago →
+   Buenos Aires → Miami → Madrid → Mundo.
+4. **Sin pinned.** El mapa anclado anterior se retiró: repetía el gesto en cada
+   fotograma y secuestraba el scroll. El carrusel nativo con snap rinde igual
+   en 360/768/1440 y respeta `prefers-reduced-motion` sin casos especiales.
+5. **Respuesta a «¿Es solo para mujeres?».** Se redactó una versión abierta a
    quien comparte los valores; conviene confirmar la postura con la fundadora.
-5. **Cozy en la landing.** El botón flotante global se oculta en esta ruta
+6. **Cozy en la landing.** El botón flotante global se oculta en esta ruta
    (tapaba las tarjetas del hero); la sección de Cozy explica el asistente. El
    widget y `/api/cozy` siguen intactos en el resto del sitio.
-6. **OG image.** Se reutiliza `public/og/inicio.jpg` hasta tener una pieza propia
+7. **OG image.** Se reutiliza `public/og/inicio.jpg` hasta tener una pieza propia
    de la red; se genera cuando haya arte final.
 
 ## Lo que sigue (no en este PR)

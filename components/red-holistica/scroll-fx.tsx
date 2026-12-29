@@ -10,11 +10,11 @@
  * Además:
  *  - Reveal: `[data-rv]` recibe `.is-in` al entrar en pantalla. La clase
  *    `.rh-js` se añade al montar, así que **sin JS el contenido es visible**.
- *  - Scroll lateral anclado: `[data-hz]` (sección alta) mueve su
- *    `[data-hz-pista]` con `translateX`. Solo ≥768px y sin reduced-motion; en
- *    móvil el mapa es un carrusel nativo con snap y el scroll vertical nunca
- *    queda atrapado.
+ *  - Navbar: recibe `.is-con-sombra` tras los primeros píxeles; su fondo
+ *    crema opaco se mantiene legible sobre cualquier sección, oscura o clara.
  *
+ * El mapa de ciudades ya no se ancla al scroll vertical: es un carrusel
+ * nativo con snap (`mapa.tsx`) y nunca secuestra el scroll de la página.
  * Solo se animan `transform` y `opacity`. Nada de librerías.
  */
 import { useEffect } from "react";
@@ -25,10 +25,11 @@ export function ScrollFx() {
     if (!raiz) return undefined;
 
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const escritorio = window.matchMedia("(min-width: 768px)");
     const aplicarReduce = () => raiz.classList.toggle("rh-rm", reduce.matches);
     aplicarReduce();
     raiz.classList.add("rh-js");
+
+    const nav = raiz.querySelector<HTMLElement>(".rh-nav");
 
     /* ------------------------------- reveal ------------------------------- */
     const objetivos = Array.from(raiz.querySelectorAll<HTMLElement>("[data-rv]"));
@@ -49,8 +50,7 @@ export function ScrollFx() {
       objetivos.forEach((el) => el.classList.add("is-in"));
     }
 
-    /* --------------------------- scroll + anclado -------------------------- */
-    const ancladas = Array.from(raiz.querySelectorAll<HTMLElement>("[data-hz]"));
+    /* ------------------------------ scroll -------------------------------- */
     let pendiente = false;
 
     const pintar = () => {
@@ -59,24 +59,7 @@ export function ScrollFx() {
       const recorrido = document.documentElement.scrollHeight - window.innerHeight;
       raiz.style.setProperty("--sy", String(Math.round(y)));
       raiz.style.setProperty("--p", String(recorrido > 0 ? Math.min(1, Math.max(0, y / recorrido)) : 0));
-
-      const anclar = escritorio.matches && !reduce.matches;
-      for (const seccion of ancladas) {
-        const pista = seccion.querySelector<HTMLElement>("[data-hz-pista]");
-        const visor = seccion.querySelector<HTMLElement>("[data-hz-visor]");
-        if (!pista || !visor) continue;
-        if (!anclar) {
-          pista.style.transform = "";
-          seccion.style.setProperty("--k", "0");
-          continue;
-        }
-        const arriba = seccion.getBoundingClientRect().top + y;
-        const disponible = Math.max(1, seccion.offsetHeight - window.innerHeight);
-        const k = Math.min(1, Math.max(0, (y - arriba) / disponible));
-        const sobra = Math.max(0, pista.scrollWidth - visor.clientWidth);
-        pista.style.transform = `translate3d(${(-k * sobra).toFixed(1)}px,0,0)`;
-        seccion.style.setProperty("--k", k.toFixed(4));
-      }
+      nav?.classList.toggle("is-con-sombra", y > 12);
     };
 
     const pedir = () => {
@@ -89,7 +72,6 @@ export function ScrollFx() {
     window.addEventListener("resize", pedir);
     reduce.addEventListener("change", aplicarReduce);
     reduce.addEventListener("change", pedir);
-    escritorio.addEventListener("change", pedir);
     pintar();
 
     return () => {
@@ -97,7 +79,6 @@ export function ScrollFx() {
       window.removeEventListener("resize", pedir);
       reduce.removeEventListener("change", aplicarReduce);
       reduce.removeEventListener("change", pedir);
-      escritorio.removeEventListener("change", pedir);
       observador?.disconnect();
     };
   }, []);

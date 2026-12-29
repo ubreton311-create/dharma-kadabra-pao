@@ -42,8 +42,19 @@ export const registroHolisticoSchema = z.object({
   ciudad: z
     .string()
     .trim()
-    .min(2, "Elige tu ciudad.")
+    .min(2, "Escribe tu ciudad: puede ser cualquiera del mundo.")
     .max(80, "La ciudad no puede pasar de 80 caracteres."),
+  // Ubicación extendida (opcionales: los registros antiguos no los traen).
+  estadoRegion: z.string().trim().max(80).optional().default(""),
+  pais: z.string().trim().max(80).optional().default(""),
+  zonaHoraria: z
+    .string()
+    .trim()
+    .max(60)
+    .regex(/^[A-Za-z_]+\/[A-Za-z0-9_\+\-/]+$/, "La zona horaria debe verse como America/Tijuana.")
+    .optional()
+    .or(z.literal(""))
+    .default(""),
   intencion: z.enum(INTENCIONES_HOLISTICAS),
   origen: z.literal(ORIGEN_HOLISTICO).default(ORIGEN_HOLISTICO),
   /** Honeypot: el formulario lo deja vacío; si llega algo, es un bot. */
@@ -77,9 +88,22 @@ export function primeraIncidencia(error: z.ZodError): string {
 }
 
 /** Nota que se guarda en la fila: compacta, filtrable y sin datos sensibles. */
-export function notaDeRegistro(registro: Pick<RegistroHolistico, "nombre" | "ciudad" | "intencion">): string {
-  const nota = `[${ORIGEN_HOLISTICO}] ${registro.nombre} · ${registro.ciudad} · ${registro.intencion}`;
-  return nota.slice(0, NOTA_MAX);
+export function notaDeRegistro(
+  registro: Pick<
+    RegistroHolistico,
+    "nombre" | "ciudad" | "intencion" | "estadoRegion" | "pais" | "zonaHoraria"
+  >,
+): string {
+  const base = `[${ORIGEN_HOLISTICO}] ${registro.nombre} · ${registro.ciudad} · ${registro.intencion}`;
+  // Sin ubicación extendida se conserva el formato histórico de la nota.
+  const extra = [
+    registro.estadoRegion?.trim(),
+    registro.pais?.trim(),
+    registro.zonaHoraria?.trim(),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return (extra ? `${base} · ${extra}` : base).slice(0, NOTA_MAX);
 }
 
 /** Correo enmascarado para los logs: nunca se escribe completo. */
@@ -101,6 +125,9 @@ export type RegistroTemporal = {
   correo: string;
   nombre: string;
   ciudad: string;
+  estadoRegion: string;
+  pais: string;
+  zonaHoraria: string;
   intencion: IntencionHolistica;
   creadoEn: string;
 };
@@ -119,6 +146,9 @@ function guardarEnMemoria(registro: RegistroHolistico): void {
     correo,
     nombre: registro.nombre,
     ciudad: registro.ciudad,
+    estadoRegion: registro.estadoRegion ?? "",
+    pais: registro.pais ?? "",
+    zonaHoraria: registro.zonaHoraria ?? "",
     intencion: registro.intencion,
     creadoEn: new Date().toISOString(),
   });

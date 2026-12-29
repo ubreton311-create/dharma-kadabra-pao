@@ -1,7 +1,8 @@
 /**
  * Landing «Red holística» · composición (Server Component).
  *
- * Islas cliente: `ScrollFx` (movimiento), `MatchDemo`, `ListaEspera` y `Faq`.
+ * Islas cliente: `ScrollFx` (movimiento), `Hero` (ruta, intención y buscador
+ * de ciudad), `MapaExpansion` (ciudades por olas), `MatchDemo`, `ListaEspera` y `Faq`.
  * Todo lo demás se renderiza en el servidor.
  *
  * `ciudades` permite pasar cifras reales (`espera`, `circulos`). Sin ellas no
@@ -12,7 +13,9 @@ import { Faq } from "./faq";
 import { ListaEspera } from "./lista-espera";
 import { MatchDemo } from "./match-demo";
 import { ScrollFx } from "./scroll-fx";
-import { Academia, Cierre, Circulos, CozyIA, Hero, Manifiesto, MapaExpansion, Nav, Pie } from "./secciones";
+import { Academia, Cierre, Circulos, CozyIA, Manifiesto, Nav, Pie } from "./secciones";
+import { Hero } from "./hero";
+import { MapaExpansion } from "./mapa";
 
 export type RedHolisticaProps = {
   /** Ciudades con datos reales; por defecto, las del brief sin cifras. */
