@@ -1,23 +1,33 @@
 /**
- * Mi Cuenta · Dharma Kadabra 2027
+ * Mi Cuenta · hub del espacio de miembro · Dharma Kadabra 2027
  *
- * Página del portal de clientes. El servidor comprueba la sesión firmada
- * (`dk_customer_session`) y decide qué mostrar:
- * - Sin sesión → formulario de acceso/registro/recuperación.
- * - Con sesión → panel con sus citas (solo las suyas, filtradas en servidor).
+ * El servidor comprueba la sesión firmada (`dk_customer_session`) y decide:
+ * - Sin sesión → formulario de acceso/registro/recuperación (sin cambios).
+ * - Con sesión → el hub: membresía, próximo círculo, Cozy, Academia, Bitácora
+ *   y perfil, más las citas de siempre (que siguen cargándose aquí para que la
+ *   primera pintura ya tenga datos).
  *
- * Las citas se cargan aquí en el servidor para que la primera pintura ya tenga
- * datos; el cliente las refresca con `/api/appointments` tras cancelar o mover.
+ * El hub no inventa progreso: lo que vive en el dispositivo (Academia y
+ * Bitácora) se hidrata en tarjetas de cliente con esqueleto, y lo que viene de
+ * la base de datos degrada a su estado vacío si la lectura falla.
  */
 
 import type { Metadata } from "next";
+import Link from "next/link";
+import { CalendarDays, Compass, Sparkles } from "lucide-react";
 import { SiteHeader } from "@/components/dk/site-header";
 import { SiteFooter } from "@/components/dk/site-footer";
 import { AccountPanel } from "@/components/dk/account/account-panel";
 import { CustomerAuth } from "@/components/dk/account/customer-auth";
 import { DkToastProvider, Kicker, SectionTitle } from "@/components/dk/ui";
+import { MemberShell } from "@/components/dk/member/member-shell";
+import { HubAcademiaCard, HubJournalCard } from "@/components/dk/member/hub-cards";
+import { SessionActions } from "@/components/dk/member/session-actions";
+import { MemberCard, MemberLink, MemberPill } from "@/components/dk/member/parts";
 import { getCustomerSession } from "@/lib/customer-auth";
 import { FEATURES } from "@/lib/features";
+import { listNotifications } from "@/lib/community/notifications";
+import { nextCircleSession, formatSessionLabel, formatCircleDay } from "@/lib/member/circles";
 import { parseReadingPaymentOption } from "@/lib/data/services";
 import { paymentsReady } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
@@ -28,7 +38,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = pageMetadata({
   title: "Mi Cuenta · Dharma Kadabra",
-  description: "Inicia sesión para ver, reagendar o cancelar tus sesiones.",
+  description: "Tu membresía, tu círculo, tus prácticas y tus sesiones en un solo lugar.",
   path: "/mi-cuenta",
   image: "cuenta",
 });
@@ -38,6 +48,34 @@ function safeCallback(raw: string | string[] | undefined) {
   return value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\")
     ? value
     : "/mi-cuenta";
+}
+
+/** Saludo por hora de Tijuana; se decide en el servidor y no cambia al hidratar. */
+function greeting(now: Date): string {
+  const hour = Number(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/Tijuana",
+      hour: "2-digit",
+      hourCycle: "h23",
+    }).format(now),
+  );
+  if (hour < 12) return "Buenos días";
+  if (hour < 19) return "Buenas tardes";
+  return "Buenas noches";
+}
+
+function firstName(name: string): string {
+  const clean = name.trim();
+  if (!clean) return "de nuevo";
+  const first = clean.split(/\s+/)[0];
+  return first.charAt(0).toUpperCase() + first.slice(1);
+}
+
+function longDate(iso: string): string {
+  return new Intl.DateTimeFormat("es-MX", {
+    dateStyle: "long",
+    timeZone: "America/Tijuana",
+  }).format(new Date(iso));
 }
 
 export default async function MiCuentaPage({
@@ -79,30 +117,175 @@ export default async function MiCuentaPage({
     );
   }
 
-  const [appointments, membershipUntil] = await Promise.all([
+  const now = new Date();
+  const [appointments, membershipUntil, unread] = await Promise.all([
     loadAppointments(session.id, session.email),
     loadMembershipEnd(session.id),
+    loadUnread(session.id),
   ]);
+
+  const upcoming = nextCircleSession(now);
+  const membershipActive = Boolean(membershipUntil && Date.parse(membershipUntil) > now.getTime());
+  const first = firstName(session.name);
 
   return (
     <DkToastProvider>
       <SiteHeader />
-      <main className="bg-dk-crema text-dk-cafe">
-        <section className="px-[clamp(20px,6vw,104px)] pb-[clamp(56px,8vw,100px)] pt-[118px]">
-          <AccountPanel
-            customer={{ name: session.name, email: session.email }}
-            initialAppointments={appointments}
-            membershipUntil={membershipUntil}
-            canPay={paymentsReady()}
-            paidNotice={params.pago === "ok"}
-            communityEnabled={FEATURES.FEATURE_DK_MEMBER_PROFILE}
-            communityFeedEnabled={FEATURES.FEATURE_DK_COMMUNITY}
-          />
-        </section>
+      <main className="min-h-screen bg-dk-crema text-dk-cafe">
+        <MemberShell unread={unread}>
+          <header className="mb-8">
+            <p className="mb-2 flex items-center gap-3 text-[10px] font-semibold uppercase tracking-[.28em] text-dk-oro-tinta">
+              <span aria-hidden="true" className="h-px w-7 shrink-0 bg-dk-oro" />
+              {greeting(now)} · tu espacio
+            </p>
+            <h1 className="font-serif text-[clamp(2rem,4vw,3.1rem)] font-normal leading-[1.08] tracking-tight text-dk-cafe">
+              Hola, {first}
+              <em className="not-italic text-dk-oro-tinta">.</em>
+            </h1>
+            <p className="mt-3 max-w-[56ch] text-[14px] leading-[1.75] text-dk-humo">
+              {membershipActive
+                ? "Tu membresía está al día. Aquí tienes el círculo, las prácticas y tus sesiones; si algo no está donde lo esperabas, escríbenos."
+                : "Tu cuenta está lista. La comunidad y la Academia se abren con la membresía; abajo puedes ver el estado y los siguientes pasos."}
+            </p>
+            <div className="mt-5 flex flex-wrap gap-2.5">
+              <MemberLink href={FEATURES.FEATURE_DK_COMMUNITY ? "/mi-cuenta/comunidad" : "/mi-cuenta/membresia"} variant="gold">
+                {FEATURES.FEATURE_DK_COMMUNITY ? "Entrar a la comunidad" : "Ver mi membresía"}
+              </MemberLink>
+              <MemberLink href="/mi-cuenta/bitacora" variant="ghost">
+                Escribir en la bitácora
+              </MemberLink>
+            </div>
+          </header>
+
+          <section aria-label="Resumen de tu espacio" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <MemberCard
+              tone="feature"
+              eyebrow="Membresía"
+              title={membershipActive ? "Activa y al día" : "Sin membresía activa"}
+              description={
+                membershipActive && membershipUntil
+                  ? `Camino completo, vigente hasta el ${longDate(membershipUntil)}. Incluye comunidad, círculos y Academia.`
+                  : "La membresía anual abre la comunidad privada, los círculos y la Academia. Puedes ver qué incluye antes de decidir."
+              }
+              footer={
+                <div className="flex flex-wrap items-center gap-2">
+                  <MemberPill tone={membershipActive ? "ok" : "warn"}>
+                    {membershipActive ? "Al día" : "Pendiente"}
+                  </MemberPill>
+                  <Link
+                    href="/mi-cuenta/membresia"
+                    className="text-[12px] font-semibold text-dk-oro-tinta underline underline-offset-4 hover:no-underline"
+                  >
+                    {membershipActive ? "Ver detalles" : "Ver opciones"} →
+                  </Link>
+                </div>
+              }
+            />
+
+            <MemberCard
+              eyebrow="Próximo encuentro"
+              title={upcoming ? upcoming.name : "Círculos en preparación"}
+              href="/mi-cuenta/comunidad/circulos"
+              description={
+                upcoming
+                  ? `${formatSessionLabel(upcoming.nextSession, now)} · ${upcoming.durationMinutes} min · ${upcoming.mode}. Guía ${upcoming.guide}.`
+                  : "Estamos cerrando el calendario del próximo ciclo. En cuanto esté, aparecerá aquí."
+              }
+              footer={
+                <span className="inline-flex items-center gap-2 text-[11px] uppercase tracking-[.16em] text-dk-oro-tinta">
+                  <CalendarDays size={13} aria-hidden="true" />
+                  {upcoming ? formatCircleDay(upcoming.nextSession, now) : "Ver calendario"}
+                </span>
+              }
+            />
+
+            <MemberCard
+              eyebrow="Cozy"
+              title="Conversar con Cozy"
+              href="/mi-cuenta/cozy"
+              description="Un espacio para ordenar una intención, encontrar una lección o preparar una pregunta para el círculo. Con fuentes citadas y memoria opcional."
+              footer={
+                <span className="inline-flex items-center gap-2 text-[11px] uppercase tracking-[.16em] text-dk-oro-tinta">
+                  <Sparkles size={13} aria-hidden="true" /> Abrir conversación
+                </span>
+              }
+            />
+
+            <HubAcademiaCard />
+            <HubJournalCard />
+
+            <MemberCard
+              eyebrow="Perfil"
+              title={session.name || "Tu perfil"}
+              description={
+                <>
+                  {session.email}
+                  <br />
+                  Nombre visible, bio y visibilidad en la comunidad privada.
+                </>
+              }
+              footer={
+                <div className="flex flex-wrap items-center gap-3">
+                  <Link
+                    href="/mi-cuenta/perfil"
+                    className="text-[12px] font-semibold text-dk-oro-tinta underline underline-offset-4 hover:no-underline"
+                  >
+                    Editar perfil →
+                  </Link>
+                  <Link
+                    href="/mi-cuenta/privacidad"
+                    className="text-[12px] text-dk-humo underline underline-offset-4 hover:text-dk-oro-tinta"
+                  >
+                    Privacidad
+                  </Link>
+                </div>
+              }
+            />
+          </section>
+
+          <section aria-labelledby="dk-sesiones" className="mt-10">
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="mb-1.5 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[.26em] text-dk-oro-tinta">
+                  <Compass size={13} aria-hidden="true" /> Acompañamiento
+                </p>
+                <h2 id="dk-sesiones" className="font-serif text-[clamp(1.5rem,2.6vw,2rem)] text-dk-cafe">
+                  Tus sesiones
+                </h2>
+                <p className="mt-1 max-w-[46ch] text-[12px] leading-[1.7] text-dk-humo">
+                  Puedes reagendar o cancelar desde aquí. Los cambios se confirman al momento.
+                </p>
+              </div>
+              <SessionActions />
+            </div>
+            <AccountPanel
+              customer={{ name: session.name, email: session.email }}
+              initialAppointments={appointments}
+              membershipUntil={membershipUntil}
+              canPay={paymentsReady()}
+              paidNotice={params.pago === "ok"}
+              communityEnabled={FEATURES.FEATURE_DK_MEMBER_PROFILE}
+              communityFeedEnabled={FEATURES.FEATURE_DK_COMMUNITY}
+              showShortcuts={false}
+              showHeader={false}
+            />
+          </section>
+        </MemberShell>
       </main>
       <SiteFooter />
     </DkToastProvider>
   );
+}
+
+/** Avisos sin leer del círculo; si la lectura falla, el hub sigue igual. */
+async function loadUnread(customerId: string): Promise<number> {
+  if (!FEATURES.FEATURE_DK_COMMUNITY || !FEATURES.FEATURE_DK_NOTIFICATIONS) return 0;
+  try {
+    const { unread } = await listNotifications(customerId, { limit: 1 });
+    return unread;
+  } catch {
+    return 0;
+  }
 }
 
 /** Lee las citas de la persona: mismo criterio que `GET /api/appointments`. */

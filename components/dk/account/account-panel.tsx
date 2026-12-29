@@ -122,6 +122,8 @@ export function AccountPanel({
   paidNotice,
   communityEnabled = false,
   communityFeedEnabled = false,
+  showShortcuts = true,
+  showHeader = true,
 }: {
   customer: { name: string; email: string };
   initialAppointments: Appointment[];
@@ -135,6 +137,16 @@ export function AccountPanel({
   communityEnabled?: boolean;
   /** Fase 2 Comunidad 2027: `FEATURE_DK_COMMUNITY` resuelto en el servidor. */
   communityFeedEnabled?: boolean;
+  /**
+   * Accesos directos (perfil, círculo, membresía). El hub de `/mi-cuenta` ya
+   * los muestra como tarjetas propias, así que los apaga para no duplicar.
+   */
+  showShortcuts?: boolean;
+  /**
+   * Saludo, correo y membresía con sus botones. En el hub se apaga: la
+   * cabecera de la página ya saluda y las acciones viven en `SessionActions`.
+   */
+  showHeader?: boolean;
 }) {
   const [appointments, setAppointments] = useState<Appointment[]>(initialAppointments);
   const [canceled, setCanceled] = useState<Record<string, boolean>>({});
@@ -216,6 +228,7 @@ export function AccountPanel({
   return (
     <div className="mx-auto w-full max-w-[1000px]">
       {/* Saludo */}
+      {showHeader ? (
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="mb-2 flex items-center gap-3 text-[10px] font-semibold uppercase tracking-[.26em] text-dk-oro-tinta">
@@ -256,6 +269,7 @@ export function AccountPanel({
           </button>
         </div>
       </div>
+      ) : null}
 
       {feedback ? (
         <p
@@ -266,64 +280,69 @@ export function AccountPanel({
         </p>
       ) : null}
 
-      {/* Fase 1 · Comunidad 2027: accesos directos (extensión aditiva). */}
-      <section aria-label="Tu cuenta" className="mb-10 grid gap-3 sm:grid-cols-2">
-        {communityEnabled ? (
-          <Link
-            href="/mi-cuenta/perfil"
-            className="group rounded-[22px] border border-dk-linea bg-white/60 px-5 py-5 transition hover:border-dk-oro"
-          >
-            <p className="text-[10px] font-semibold uppercase tracking-[.2em] text-dk-oro-tinta">Comunidad</p>
-            <h2 className="mt-1 font-serif text-xl text-dk-cafe">Tu perfil</h2>
-            <p className="mt-1 text-[13px] leading-relaxed text-dk-humo">
-              Nombre visible, bio, intereses y visibilidad en la comunidad privada.
-            </p>
-            <span className="mt-3 inline-block text-[12px] font-semibold text-dk-oro-tinta underline underline-offset-4 group-hover:no-underline">
-              Editar mi perfil →
-            </span>
-          </Link>
-        ) : (
-          <div className="rounded-[22px] border border-dk-linea bg-white/40 px-5 py-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[.2em] text-dk-oro-tinta">Comunidad</p>
-            <h2 className="mt-1 font-serif text-xl text-dk-cafe">Tu perfil</h2>
-            <p className="mt-1 text-[13px] leading-relaxed text-dk-humo">
-              La comunidad privada está en preparación. Muy pronto podrás completar tu perfil extendido.
-            </p>
-          </div>
-        )}
+      {showShortcuts ? (
+        <>
+          {/* Fase 1 · Comunidad 2027: accesos directos (extensión aditiva). */}
+          <section aria-label="Tu cuenta" className="mb-10 grid gap-3 sm:grid-cols-2">
+            {communityEnabled ? (
+              <Link
+                href="/mi-cuenta/perfil"
+                className="group rounded-[22px] border border-dk-linea bg-white/60 px-5 py-5 transition hover:border-dk-oro"
+              >
+                <p className="text-[10px] font-semibold uppercase tracking-[.2em] text-dk-oro-tinta">Comunidad</p>
+                <h2 className="mt-1 font-serif text-xl text-dk-cafe">Tu perfil</h2>
+                <p className="mt-1 text-[13px] leading-relaxed text-dk-humo">
+                  Nombre visible, bio, intereses y visibilidad en la comunidad privada.
+                </p>
+                <span className="mt-3 inline-block text-[12px] font-semibold text-dk-oro-tinta underline underline-offset-4 group-hover:no-underline">
+                  Editar mi perfil →
+                </span>
+              </Link>
+            ) : (
+              <div className="rounded-[22px] border border-dk-linea bg-white/40 px-5 py-5">
+                <p className="text-[10px] font-semibold uppercase tracking-[.2em] text-dk-oro-tinta">Comunidad</p>
+                <h2 className="mt-1 font-serif text-xl text-dk-cafe">Tu perfil</h2>
+                <p className="mt-1 text-[13px] leading-relaxed text-dk-humo">
+                  La comunidad privada está en preparación. Muy pronto podrás completar tu perfil extendido.
+                </p>
+              </div>
+            )}
 
-        {communityFeedEnabled ? (
-          <Link
-            href="/mi-cuenta/comunidad"
-            className="group rounded-[22px] border border-dk-linea bg-white/60 px-5 py-5 transition hover:border-dk-oro"
-          >
-            <p className="text-[10px] font-semibold uppercase tracking-[.2em] text-dk-oro-tinta">Comunidad</p>
-            <h2 className="mt-1 font-serif text-xl text-dk-cafe">El círculo</h2>
-            <p className="mt-1 text-[13px] leading-relaxed text-dk-humo">
-              Publicaciones, grupos y conversaciones con otras clientas.
-            </p>
-            <span className="mt-3 inline-block text-[12px] font-semibold text-dk-oro-tinta underline underline-offset-4 group-hover:no-underline">
-              Entrar a la comunidad →
-            </span>
-          </Link>
-        ) : null}
+            {communityFeedEnabled ? (
+              <Link
+                href="/mi-cuenta/comunidad"
+                className="group rounded-[22px] border border-dk-linea bg-white/60 px-5 py-5 transition hover:border-dk-oro"
+              >
+                <p className="text-[10px] font-semibold uppercase tracking-[.2em] text-dk-oro-tinta">Comunidad</p>
+                <h2 className="mt-1 font-serif text-xl text-dk-cafe">El círculo</h2>
+                <p className="mt-1 text-[13px] leading-relaxed text-dk-humo">
+                  Publicaciones, grupos y conversaciones con otras clientas.
+                </p>
+                <span className="mt-3 inline-block text-[12px] font-semibold text-dk-oro-tinta underline underline-offset-4 group-hover:no-underline">
+                  Entrar a la comunidad →
+                </span>
+              </Link>
+            ) : null}
 
-        <Link
-          href="/mi-cuenta/membresia"
-          className="group rounded-[22px] border border-dk-linea bg-white/60 px-5 py-5 transition hover:border-dk-oro"
-        >
-          <p className="text-[10px] font-semibold uppercase tracking-[.2em] text-dk-oro-tinta">Membresía anual</p>
-          <h2 className="mt-1 font-serif text-xl text-dk-cafe">Tu membresía</h2>
-          <p className="mt-1 text-[13px] leading-relaxed text-dk-humo">
-            {membershipUntil
-              ? `Activa hasta el ${new Intl.DateTimeFormat("es-MX", { dateStyle: "long", timeZone: EDITORIAL_AGENDA_TIME_ZONE }).format(new Date(membershipUntil))}.`
-              : "Estado de tu membresía y los accesos que incluye."}
-          </p>
-          <span className="mt-3 inline-block text-[12px] font-semibold text-dk-oro-tinta underline underline-offset-4 group-hover:no-underline">
-            Ver mi membresía →
-          </span>
-        </Link>
-      </section>
+            <Link
+              href="/mi-cuenta/membresia"
+              className="group rounded-[22px] border border-dk-linea bg-white/60 px-5 py-5 transition hover:border-dk-oro"
+            >
+              <p className="text-[10px] font-semibold uppercase tracking-[.2em] text-dk-oro-tinta">Membresía anual</p>
+              <h2 className="mt-1 font-serif text-xl text-dk-cafe">Tu membresía</h2>
+              <p className="mt-1 text-[13px] leading-relaxed text-dk-humo">
+                {membershipUntil
+                  ? `Activa hasta el ${new Intl.DateTimeFormat("es-MX", { dateStyle: "long", timeZone: EDITORIAL_AGENDA_TIME_ZONE }).format(new Date(membershipUntil))}.`
+                  : "Estado de tu membresía y los accesos que incluye."}
+              </p>
+              <span className="mt-3 inline-block text-[12px] font-semibold text-dk-oro-tinta underline underline-offset-4 group-hover:no-underline">
+                Ver mi membresía →
+              </span>
+            </Link>
+          </section>
+
+        </>
+      ) : null}
 
       {error ? (
         <ErrorState message={error.error} code={error.code} onRetry={() => void load()} />

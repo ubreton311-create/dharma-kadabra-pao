@@ -3,8 +3,10 @@ import AdminPanelPage from "../admin/view";
 import AgendaPage from "../agenda/view";
 import AgenteMarketingPage from "../agente-marketing/view";
 import AgenteVentasPage from "../agente-ventas/view";
+import AcademiaDashboardPage from "../academia/view";
 import AudioPage from "../audio/view";
 import ColaboradoresPage from "../colaboradores/view";
+import ComunidadDashboardPage from "../comunidad/view";
 import CozyPage from "../cozy/view";
 import DisenoPage from "../diseno/view";
 import EventsPage from "../eventos/view";
@@ -12,12 +14,14 @@ import InfoPage from "../info/view";
 import IngenieriaPage from "../ingenieria/view";
 import InventarioPage from "../inventario/view";
 import MarketingPage from "../marketing/view";
+import MembresiasDashboardPage from "../membresias/view";
 import { redirectDashboardHome } from "../view";
 import PagosPage from "../pagos/view";
 import PerfilPage from "../perfil/view";
 import PlanesDashboardPage from "../planes/view";
 import PosPage from "../pos/view";
 import RedesPage from "../redes/view";
+import ReportesDashboardPage from "../reportes/view";
 import RunasPage from "../runas/view";
 import TourDashboardPage from "../tour/view";
 import VentasPage from "../ventas/view";
@@ -49,10 +53,14 @@ export default async function DashboardRouter({
       return <AgenteMarketingPage />;
     case "agente-ventas":
       return <AgenteVentasPage />;
+    case "academia":
+      return <AcademiaDashboardPage />;
     case "audio":
       return <AudioPage />;
     case "colaboradores":
       return <ColaboradoresPage />;
+    case "comunidad":
+      return <ComunidadDashboardPage />;
     case "cozy":
       return <CozyPage />;
     case "diseno-base":
@@ -71,6 +79,8 @@ export default async function DashboardRouter({
       return <InventarioPage searchParams={searchParams} />;
     case "marketing":
       return <MarketingPage />;
+    case "membresias":
+      return <MembresiasDashboardPage />;
     case "planes":
       return <PlanesDashboardPage />;
     case "pagos":
@@ -85,6 +95,8 @@ export default async function DashboardRouter({
       return <PosPage />;
     case "redes":
       return <RedesPage />;
+    case "reportes":
+      return <ReportesDashboardPage />;
     case "resumen":
       redirect("/dashboard");
     case "runas":

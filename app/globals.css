@@ -6,6 +6,9 @@
   --font-display: var(--font-playfair), Georgia, "Times New Roman", serif;
   --font-cormorant: var(--font-cormorant-garamond), Georgia, "Times New Roman", serif;
   --font-montserrat: var(--font-montserrat), system-ui, Arial, sans-serif;
+  /* Runas: si la máquina tiene Noto Sans Runic se usa; si no, cae en Playfair.
+     No se empaqueta el archivo (no hay red para añadir fuentes en esta fase). */
+  --font-runic: "Noto Sans Runic", var(--font-playfair), Georgia, serif;
 
   /* ----------------------------------------------------------------------- */
   /*  DHARMA KADABRA 2027 · Tokens del prototipo del nuevo frontend.         */
@@ -14,13 +17,13 @@
   /*  incremental: componente nuevo → dk-*, componente viejo → legacy.       */
   /*  Uso: bg-dk-crema · text-dk-oro · border-dk-linea · etc.                */
   /* ----------------------------------------------------------------------- */
-  --color-dk-crema: #F8F5F0;
-  --color-dk-arena: #EFE6D8;
-  --color-dk-oro: #C59B5F;
-  --color-dk-oro-tinta: #765421;
-  --color-dk-cafe: #2C221E;
+  --color-dk-crema: #F8F4EE;
+  --color-dk-arena: #EFE7DA;
+  --color-dk-oro: #C49A5A;
+  --color-dk-oro-tinta: #7A5A28;
+  --color-dk-cafe: #2B211C;
   --color-dk-humo: #5D4F45;
-  --color-dk-linea: rgba(197, 155, 95, 0.28);
+  --color-dk-linea: rgba(196, 154, 90, 0.28);
 
   /* Dharma Kadabra · Sistema de Diseño Institucional (legacy, en migración) */
   --color-obsidian: #0F1115;
