@@ -62,6 +62,11 @@ export const metadata: Metadata = pageMetadata({
   image: "inicio",
 });
 
+// Deliberado: la banda de la red holística depende de FEATURE_DK_HOLISTIC_LANDING
+// y debe evaluarse en cada petición, no quedar congelada en el HTML del build
+// (mismo criterio que `/red-holistica`). Apagado el flag, Home queda intacta.
+export const dynamic = "force-dynamic";
+
 /* -------------------------------------------------------------------------- */
 /*  Datos editoriales                                                         */
 /* -------------------------------------------------------------------------- */

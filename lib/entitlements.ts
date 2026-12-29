@@ -12,6 +12,12 @@
  *   las claves mapeadas para su plan.
  * - Fase lógica PR A: además, una `EntitlementGrant` manual vigente (alta
  *   del dashboard, sin Stripe) abre su clave aunque no haya membresía.
+ * - Modo beta abierta (`FEATURE_DK_OPEN_BETA`): encendido, TODAS las claves
+ *   del catálogo se conceden a cualquier `Customer` con sesión válida (las
+ *   puertas validan la sesión antes de llamar aquí), sin membresía ni grant.
+ *   Es un interruptor de entorno, no una fila: al apagarlo se vuelve al
+ *   comportamiento anterior sin tocar datos. Nunca aplica a roles de staff:
+ *   la moderación (`ADMIN`/moderadora) vive en RBAC, no en este catálogo.
  *
  * Este módulo es una utilidad de servidor: se llama desde route handlers y
  * server components. No reemplaza el middleware ni el RBAC existentes.
@@ -19,6 +25,7 @@
  * igual que la página de cuenta trata la membresía ilegible.
  */
 import { MEMBERSHIP, membershipState } from "./data/membership";
+import { featureEnabled } from "./features";
 import { prisma } from "./prisma";
 
 /** Claves iniciales del catálogo. Sin free tier por ahora: eso es fase 2. */
@@ -40,6 +47,14 @@ export const ENTITLEMENT_LABELS: Record<EntitlementKey, string> = {
 };
 
 const ENTITLEMENT_KEY_SET: ReadonlySet<string> = new Set(ENTITLEMENT_KEYS);
+
+/** Flag server-side del modo beta abierta (default false; parser estricto). */
+export const OPEN_BETA_FEATURE = "FEATURE_DK_OPEN_BETA" as const;
+
+/** `true` solo si `FEATURE_DK_OPEN_BETA=true` en el entorno del servidor. */
+export function openBetaEnabled(env: Partial<NodeJS.ProcessEnv> = process.env): boolean {
+  return featureEnabled(OPEN_BETA_FEATURE, env as Record<string, string | undefined>);
+}
 
 /** Catálogo que siembra `seedEntitlementCatalog` (tabla `Entitlement`). */
 export const ENTITLEMENT_CATALOG: ReadonlyArray<{ key: EntitlementKey; description: string }> = [
@@ -136,6 +151,12 @@ export async function listEntitlements(
   now: Date = new Date(),
 ): Promise<EntitlementKey[]> {
   if (!customerId) return [];
+
+  // Beta abierta: quien llega aquí trae sesión de Customer ya validada por la
+  // puerta (comunidad/academia/bitácora/Cozy resuelven la sesión antes). Sin
+  // membresía ni grants, el catálogo completo se concede mientras dure el
+  // flag; con el flag apagado esta rama no existe y manda la lectura real.
+  if (openBetaEnabled()) return [...ENTITLEMENT_KEYS];
 
   let granted: string[];
   try {

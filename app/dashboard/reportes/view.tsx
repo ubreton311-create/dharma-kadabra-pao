@@ -339,6 +339,15 @@ export default async function ReportesDashboardPage() {
                 label="Moderación"
                 detail={FEATURES.FEATURE_DK_MODERATION ? "Activa (filtro y cola)" : "En pausa; la cola no se opera"}
               />
+              <Status
+                ok={FEATURES.FEATURE_DK_OPEN_BETA}
+                label="Beta abierta"
+                detail={
+                  FEATURES.FEATURE_DK_OPEN_BETA
+                    ? "Modo beta abierto activo: sesión válida basta, sin membresía ni grant"
+                    : "Apagada: mandan membresía y grants"
+                }
+              />
             </ul>
             <p className="mt-3 text-[11px] leading-relaxed text-dk-humo">
               Flags encendidos en este entorno: {flags.length === 0 ? "ninguno" : flags.join(", ")}.
