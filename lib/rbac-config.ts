@@ -91,6 +91,8 @@ export const ROLE_PERMISSIONS: Record<Role, RoleConfig> = {
         "/dashboard/agenda",
         "/dashboard/perfil",
         "/dashboard/audio",
+        // Fase lógica PR C: el editor de la Academia (cursos y lecciones).
+        "/dashboard/academia",
       ];
       return (
         clean === "/dashboard" ||

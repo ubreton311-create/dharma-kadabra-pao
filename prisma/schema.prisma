@@ -118,6 +118,9 @@ model Customer {
   entitlementGrants        EntitlementGrant[]
   circleParticipations     CircleParticipant[]
   circlePromptResponses    CirclePromptResponse[]
+  enrollments              Enrollment[]
+  lessonProgress           LessonProgress[]
+  journalEntries           JournalEntry[]
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 }
@@ -833,4 +836,119 @@ model CirclePromptResponse {
 
   @@unique([promptId, customerId])
   @@index([customerId])
+}
+
+// ─── Fase lógica PR C · academia y bitácora reales (aditivo) ───────────────
+// Academia: cursos con módulos y lecciones ordenables; la inscripción y el
+// avance viven en la base (nada de localStorage). Una lección premium solo
+// entrega su contenido a quien está inscrita con `ACADEMIA_ACCESS` (o a la
+// muestra gratuita). La bitácora es estrictamente privada por clienta: sus
+// filas solo salen por las rutas de su dueña y jamás a notificaciones,
+// analítica ni moderación.
+model Course {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  // Palabra final del título, en itálica dorada (como en el catálogo editorial).
+  accent      String   @default("")
+  description String   @default("")
+  level       String   @default("Inicial") // Inicial | Intermedio
+  category    String   @default("")
+  isFree      Boolean  @default(false)
+  // DRAFT | PUBLISHED | ARCHIVED (solo PUBLISHED llega al espacio de miembro)
+  status      String   @default("DRAFT")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  modules     CourseModule[]
+  lessons     Lesson[]
+  enrollments Enrollment[]
+
+  @@index([status])
+}
+
+model CourseModule {
+  id        String   @id @default(cuid())
+  courseId  String
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title     String
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  lessons   Lesson[]
+
+  @@index([courseId, position])
+}
+
+model Lesson {
+  id            String   @id @default(cuid())
+  // Slug estable de catálogo (`fundamentos-1`): el avance histórico se migró
+  // por este identificador y el editor lo conserva al crear lecciones nuevas.
+  slug          String   @unique
+  moduleId      String
+  module        CourseModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  // Desnormalizado a propósito: el progreso y el alcance se consultan por curso.
+  courseId      String
+  course        Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title         String
+  summary       String   @default("")
+  content       String   @default("")
+  kind          String   @default("lectura") // audio | lectura | practica
+  minutes       Int      @default(5)
+  position      Int      @default(0)
+  isFreePreview Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  progress      LessonProgress[]
+
+  @@index([courseId, moduleId, position])
+}
+
+model Enrollment {
+  id         String    @id @default(cuid())
+  courseId   String
+  course     Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  customerId String
+  customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  enrolledAt DateTime  @default(now())
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  progress   LessonProgress[]
+
+  @@unique([courseId, customerId])
+  @@index([customerId])
+}
+
+model LessonProgress {
+  id           String     @id @default(cuid())
+  enrollmentId String
+  enrollment   Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  lessonId     String
+  lesson       Lesson     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  // Desnormalizado: "mis lecciones completadas" se lee por clienta sin joins.
+  customerId   String
+  customer     Customer   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  percent      Int        @default(0)
+  completedAt  DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@unique([enrollmentId, lessonId])
+  @@index([customerId, lessonId])
+}
+
+// Bitácora privada: una fila por entrada, siempre filtrada por su dueña
+// (`findFirst` con `customerId`); ajena ⇒ 404. `tags` son privadas también.
+model JournalEntry {
+  id         String   @id @default(cuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  title      String   @default("")
+  prompt     String   @default("")
+  content    String
+  mood       String   @default("")
+  tags       String[] @default([])
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([customerId, updatedAt])
 }

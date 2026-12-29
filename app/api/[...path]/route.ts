@@ -30,6 +30,13 @@ import * as communityPostReactions from "../community/posts/[id]/reactions/handl
 import * as communityPostSave from "../community/posts/[id]/save/handler";
 import * as communityReports from "../community/reports/handler";
 import * as cozy from "../cozy/handler";
+import * as academia from "../academia/handler";
+import * as academiaBySlug from "../academia/[slug]/handler";
+import * as academiaEnroll from "../academia/[slug]/enroll/handler";
+import * as academiaProgress from "../academia/[slug]/progress/handler";
+import * as journal from "../journal/handler";
+import * as journalById from "../journal/[id]/handler";
+import * as journalExport from "../journal/export/handler";
 import * as circles from "../circles/handler";
 import * as circleBySlug from "../circles/[slug]/handler";
 import * as circleJoin from "../circles/[slug]/join/handler";
@@ -178,6 +185,14 @@ const routeHandlers: Record<string, HandlerGroup> = {
   "circles/[slug]/prompts": { POST: circlePrompts.POST },
   "circles/[slug]/prompts/[id]": { PATCH: circlePromptById.PATCH },
   "circles/[slug]/prompts/[id]/respond": { POST: circlePromptRespond.POST },
+  // Academia y bitácora (Fase lógica PR C).
+  academia: { GET: academia.GET },
+  "academia/[slug]": { GET: academiaBySlug.GET },
+  "academia/[slug]/enroll": { POST: academiaEnroll.POST },
+  "academia/[slug]/progress": { PUT: academiaProgress.PUT },
+  journal: { GET: journal.GET, POST: journal.POST, DELETE: journal.DELETE },
+  "journal/[id]": { GET: journalById.GET, PATCH: journalById.PATCH, DELETE: journalById.DELETE },
+  "journal/export": { GET: journalExport.GET },
   // Lista de espera de la red holística (landing /red-holistica).
   waitlist: { POST: waitlistHolistica.POST },
 };
@@ -235,12 +250,35 @@ function resolveCirclesEndpoint(path: string[]) {
   return null;
 }
 
+/** Rutas de Academia y bitácora (`/api/academia/...`, `/api/journal/...`). */
+function resolveAcademiaJournalEndpoint(path: string[]) {
+  if (path[0] === "academia") {
+    if (path.length === 1) return { key: "academia", params: undefined };
+    const slug = path[1];
+    if (path.length === 2) return { key: "academia/[slug]", params: { slug } };
+    if (path.length === 3 && path[2] === "enroll") return { key: "academia/[slug]/enroll", params: { slug } };
+    if (path.length === 3 && path[2] === "progress") return { key: "academia/[slug]/progress", params: { slug } };
+    return null;
+  }
+  if (path[0] === "journal") {
+    if (path.length === 1) return { key: "journal", params: undefined };
+    // Literal antes que [id]: «export» también matchea el patrón [id].
+    if (path.length === 2 && path[1] === "export") return { key: "journal/export", params: undefined };
+    if (path.length === 2) return { key: "journal/[id]", params: { id: path[1] } };
+    return null;
+  }
+  return null;
+}
+
 function resolveEndpoint(path: string[]) {
   if (path[0] === "community") {
     return resolveCommunityEndpoint(path) ?? { key: path.join("/"), params: undefined };
   }
   if (path[0] === "circles") {
     return resolveCirclesEndpoint(path) ?? { key: path.join("/"), params: undefined };
+  }
+  if (path[0] === "academia" || path[0] === "journal") {
+    return resolveAcademiaJournalEndpoint(path) ?? { key: path.join("/"), params: undefined };
   }
   if (path[0] === "auth" && path[1] === "forgot-password" && path.length === 2) {
     return { key: "auth/forgot-password", params: undefined };
