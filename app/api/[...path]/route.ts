@@ -30,6 +30,15 @@ import * as communityPostReactions from "../community/posts/[id]/reactions/handl
 import * as communityPostSave from "../community/posts/[id]/save/handler";
 import * as communityReports from "../community/reports/handler";
 import * as cozy from "../cozy/handler";
+import * as circles from "../circles/handler";
+import * as circleBySlug from "../circles/[slug]/handler";
+import * as circleJoin from "../circles/[slug]/join/handler";
+import * as circleLeave from "../circles/[slug]/leave/handler";
+import * as circleSessions from "../circles/[slug]/sessions/handler";
+import * as circleSessionById from "../circles/[slug]/sessions/[id]/handler";
+import * as circlePrompts from "../circles/[slug]/prompts/handler";
+import * as circlePromptById from "../circles/[slug]/prompts/[id]/handler";
+import * as circlePromptRespond from "../circles/[slug]/prompts/[id]/respond/handler";
 import * as memberships from "../memberships/handler";
 import * as membershipById from "../memberships/[id]/handler";
 import * as meEntitlements from "../me/entitlements/handler";
@@ -159,6 +168,16 @@ const routeHandlers: Record<string, HandlerGroup> = {
   "tour/upload": { POST: tourUpload.POST },
   users: { GET: users.GET, POST: users.POST },
   "users/[id]": { PATCH: userById.PATCH },
+  // Círculos reales (Fase lógica PR B): catálogo, unirse/salir, sesiones y consignas.
+  circles: { GET: circles.GET, POST: circles.POST },
+  "circles/[slug]": { GET: circleBySlug.GET, PATCH: circleBySlug.PATCH },
+  "circles/[slug]/join": { POST: circleJoin.POST },
+  "circles/[slug]/leave": { POST: circleLeave.POST },
+  "circles/[slug]/sessions": { POST: circleSessions.POST },
+  "circles/[slug]/sessions/[id]": { PATCH: circleSessionById.PATCH, DELETE: circleSessionById.DELETE },
+  "circles/[slug]/prompts": { POST: circlePrompts.POST },
+  "circles/[slug]/prompts/[id]": { PATCH: circlePromptById.PATCH },
+  "circles/[slug]/prompts/[id]/respond": { POST: circlePromptRespond.POST },
   // Lista de espera de la red holística (landing /red-holistica).
   waitlist: { POST: waitlistHolistica.POST },
 };
@@ -190,9 +209,38 @@ function resolveCommunityEndpoint(path: string[]) {
   return null;
 }
 
+/**
+ * Rutas de círculos (`/api/circles/...`). Tres segmentos dinámicos posibles
+ * (`[slug]/prompts/[id]/respond`), así que el mapeo vive en su función, igual
+ * que las del feed.
+ */
+function resolveCirclesEndpoint(path: string[]) {
+  const rest = path.slice(1);
+  if (rest.length === 0) return { key: "circles", params: undefined };
+  const slug = rest[0];
+  if (rest.length === 1) return { key: "circles/[slug]", params: { slug } };
+  if (rest.length === 2 && rest[1] === "join") return { key: "circles/[slug]/join", params: { slug } };
+  if (rest.length === 2 && rest[1] === "leave") return { key: "circles/[slug]/leave", params: { slug } };
+  if (rest.length === 2 && rest[1] === "sessions") return { key: "circles/[slug]/sessions", params: { slug } };
+  if (rest.length === 3 && rest[1] === "sessions") {
+    return { key: "circles/[slug]/sessions/[id]", params: { slug, id: rest[2] } };
+  }
+  if (rest.length === 2 && rest[1] === "prompts") return { key: "circles/[slug]/prompts", params: { slug } };
+  if (rest.length === 3 && rest[1] === "prompts") {
+    return { key: "circles/[slug]/prompts/[id]", params: { slug, id: rest[2] } };
+  }
+  if (rest.length === 4 && rest[1] === "prompts" && rest[3] === "respond") {
+    return { key: "circles/[slug]/prompts/[id]/respond", params: { slug, id: rest[2] } };
+  }
+  return null;
+}
+
 function resolveEndpoint(path: string[]) {
   if (path[0] === "community") {
     return resolveCommunityEndpoint(path) ?? { key: path.join("/"), params: undefined };
+  }
+  if (path[0] === "circles") {
+    return resolveCirclesEndpoint(path) ?? { key: path.join("/"), params: undefined };
   }
   if (path[0] === "auth" && path[1] === "forgot-password" && path.length === 2) {
     return { key: "auth/forgot-password", params: undefined };

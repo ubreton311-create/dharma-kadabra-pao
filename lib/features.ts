@@ -26,6 +26,10 @@
  * - `FEATURE_DK_MEDIA` (Fase 2): subida de imágenes a Vercel Blob.
  * - `FEATURE_DK_ACADEMIA` (Fase 3): cursos y lecciones.
  * - `FEATURE_DK_COZY_RAG` (Fase 3): asistente Cozy con recuperación.
+ * - `FEATURE_DK_CIRCLES` (Fase lógica PR B): círculos con datos reales de BD
+ *   (`Circle` y familia) en `/mi-cuenta/comunidad/circulos` y `/api/circles/*`.
+ *   Apagado, la página muestra el catálogo editorial de la fase visual y las
+ *   APIs responden «desactivado».
  * - `FEATURE_DK_HOLISTIC_LANDING` (producto): landing pública de la red social
  *   holística en `/red-holistica` (alias `/conexiones`) y su lista de espera
  *   (`POST /api/waitlist`). Apagado, la ruta responde 404 y la banda de Home
@@ -47,6 +51,7 @@ export type FeatureKey =
   | "FEATURE_DK_MEDIA"
   | "FEATURE_DK_ACADEMIA"
   | "FEATURE_DK_COZY_RAG"
+  | "FEATURE_DK_CIRCLES"
   | "FEATURE_DK_HOLISTIC_LANDING";
 
 /** Todos los flags conocidos, en el orden en que se documentan. */
@@ -59,6 +64,7 @@ export const FEATURE_KEYS: readonly FeatureKey[] = [
   "FEATURE_DK_MEDIA",
   "FEATURE_DK_ACADEMIA",
   "FEATURE_DK_COZY_RAG",
+  "FEATURE_DK_CIRCLES",
   "FEATURE_DK_HOLISTIC_LANDING",
 ] as const;
 
