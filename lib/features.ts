@@ -26,6 +26,10 @@
  * - `FEATURE_DK_MEDIA` (Fase 2): subida de imágenes a Vercel Blob.
  * - `FEATURE_DK_ACADEMIA` (Fase 3): cursos y lecciones.
  * - `FEATURE_DK_COZY_RAG` (Fase 3): asistente Cozy con recuperación.
+ * - `FEATURE_DK_HOLISTIC_LANDING` (producto): landing pública de la red social
+ *   holística en `/red-holistica` (alias `/conexiones`) y su lista de espera
+ *   (`POST /api/waitlist`). Apagado, la ruta responde 404 y la banda de Home
+ *   no se pinta: Home Génesis sigue intacta.
  *
  * Nombres retirados: `NEXT_PUBLIC_COMMUNITY_ENABLED`,
  * `NEXT_PUBLIC_FEATURE_DK_COMMUNITY`, `NEXT_PUBLIC_ACADEMIA_ENABLED` y
@@ -42,7 +46,8 @@ export type FeatureKey =
   | "FEATURE_DK_NOTIFICATIONS"
   | "FEATURE_DK_MEDIA"
   | "FEATURE_DK_ACADEMIA"
-  | "FEATURE_DK_COZY_RAG";
+  | "FEATURE_DK_COZY_RAG"
+  | "FEATURE_DK_HOLISTIC_LANDING";
 
 /** Todos los flags conocidos, en el orden en que se documentan. */
 export const FEATURE_KEYS: readonly FeatureKey[] = [
@@ -54,6 +59,7 @@ export const FEATURE_KEYS: readonly FeatureKey[] = [
   "FEATURE_DK_MEDIA",
   "FEATURE_DK_ACADEMIA",
   "FEATURE_DK_COZY_RAG",
+  "FEATURE_DK_HOLISTIC_LANDING",
 ] as const;
 
 /** Valor por defecto de cada flag: apagado. */

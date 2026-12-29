@@ -79,6 +79,16 @@ No borres por `cs_test_%` a secas: una clienta real que abrió el pago sin compl
 | `NEXT_PUBLIC_HOME_HERO_VIDEO` | MP4 ambiental opcional como fondo bajo el canvas Génesis. Se solicita tras un periodo de inactividad y el canvas sigue siendo el fallback. | Ruta pública, por ejemplo `/media/home-genesis.mp4`. |
 | `NEXT_PUBLIC_HOME_HERO_POSTER` | Imagen fija del MP4 mientras carga y para usuarios con movimiento reducido. | Ruta pública, por ejemplo `/images/home-genesis-poster.webp`. |
 
+## Landing de la red holística (producto, apagada por defecto)
+
+| Variable | Para qué | Cómo obtenerla |
+|---|---|---|
+| `FEATURE_DK_HOLISTIC_LANDING` | Enciende la landing pública `/red-holistica` (alias `/conexiones`), la banda de Home que enlaza a ella y `POST /api/waitlist`. Apagada, ambas rutas responden 404 y Home queda igual. | `true` para publicarla. Con `DATABASE_URL` la lista de espera escribe en `CommunityWaitlist`; sin ella la vista previa guarda en memoria y lo declara. No cobra ni envía correos. |
+
+> Home es estática: el flag se resuelve en el build. Si lo cambias, haz **Redeploy**
+> para que la banda de Home y la ruta queden sincronizadas (la ruta, además, se
+> evalúa en cada petición). Ver `docs/red-holistica/README.md`.
+
 ## Solo desarrollo local (no configurar en Vercel)
 
 | Variable | Para qué |

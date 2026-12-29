@@ -11,6 +11,7 @@ auditorías ya superadas) sigue disponible en el historial de Git.
 | [`DATABASE_SETUP.md`](./DATABASE_SETUP.md) | Conectar Supabase/Postgres, crear las tablas, cargar el catálogo y crear usuarios del equipo |
 | [`../VERCEL_ENV_VARS.md`](../VERCEL_ENV_VARS.md) | Variables de entorno obligatorias y recomendadas en Vercel |
 | [`../README.md`](../README.md) | Arranque del proyecto, RBAC, agenda, inventario |
+| [`red-holistica/README.md`](./red-holistica/README.md) | Landing pública de la red social holística (`/red-holistica`): flag, lista de espera, accesibilidad, capturas 360/768/1440 y QA |
 | [`auditoria-fase-1/README.md`](./auditoria-fase-1/README.md) | Fase 1: auditoría de enlaces y acciones, correcciones seguras y evidencia |
 
 ## Diseño y producto
