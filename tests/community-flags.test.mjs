@@ -19,7 +19,7 @@ const {
   readFeatureFlag,
 } = await import("../lib/features.ts");
 
-test("existen los ocho flags de la fase y todos nacen apagados", () => {
+test("existen los nueve flags y todos nacen apagados", () => {
   assert.deepEqual(FEATURE_KEYS, [
     "FEATURE_DK_MEMBER_PROFILE",
     "FEATURE_DK_COMMUNITY",
@@ -29,10 +29,13 @@ test("existen los ocho flags de la fase y todos nacen apagados", () => {
     "FEATURE_DK_MEDIA",
     "FEATURE_DK_ACADEMIA",
     "FEATURE_DK_COZY_RAG",
+    "FEATURE_DK_HOLISTIC_LANDING",
   ]);
   assert.equal(Object.values(FEATURE_DEFAULTS).every((value) => value === false), true);
   assert.equal(readFeatureFlag("FEATURE_DK_COMMUNITY", {}), false);
   assert.equal(readFeatureFlag("FEATURE_DK_MODERATION", {}), false);
+  // La landing de la red holística es producto, no fase: también nace apagada.
+  assert.equal(readFeatureFlag("FEATURE_DK_HOLISTIC_LANDING", {}), false);
 });
 
 test("ningún flag de acceso se expone con NEXT_PUBLIC_", () => {

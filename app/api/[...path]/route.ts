@@ -53,6 +53,7 @@ import * as systemSettings from "../system/settings/handler";
 import * as tour from "../tour/handler";
 import * as tourUpload from "../tour/upload/handler";
 import * as users from "../users/handler";
+import * as waitlistHolistica from "../waitlist/handler";
 import * as userById from "../users/[id]/handler";
 
 export const dynamic = "force-dynamic";
@@ -158,6 +159,8 @@ const routeHandlers: Record<string, HandlerGroup> = {
   "tour/upload": { POST: tourUpload.POST },
   users: { GET: users.GET, POST: users.POST },
   "users/[id]": { PATCH: userById.PATCH },
+  // Lista de espera de la red holística (landing /red-holistica).
+  waitlist: { POST: waitlistHolistica.POST },
 };
 
 /**

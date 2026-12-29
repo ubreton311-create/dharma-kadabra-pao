@@ -47,6 +47,8 @@ import { HomeHero } from "@/components/home/hero";
 import { FadeToBlackLink } from "@/components/home/fade-to-black-link";
 import { ChakrasSection } from "@/components/home/chakras-section";
 import { CicloLunar } from "@/components/home/ciclo-lunar";
+import { HolisticInvite } from "@/components/dk/holistic-invite";
+import { featureEnabled } from "@/lib/features";
 import { collaborators as fallbackTeam } from "@/lib/data/collaborators";
 import { danilo } from "@/lib/data/danilo-contreras";
 import { elena } from "@/lib/data/elena-naranjo";
@@ -127,6 +129,10 @@ export default function HomePage() {
         <main className="overflow-x-clip bg-dk-crema text-dk-cafe">
           <HomeHero />
           <LunarStrip />
+          {/* Red holística: solo cuando la landing está encendida. Va después
+              de la franja lunar (que flota sobre el hero) para no quedar
+              debajo de ella; con el flag apagado, Home Génesis queda igual. */}
+          {featureEnabled("FEATURE_DK_HOLISTIC_LANDING") && <HolisticInvite />}
           <ChakrasSection />
           <Manifesto />
           <Founder />

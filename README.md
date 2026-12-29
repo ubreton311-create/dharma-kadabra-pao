@@ -6,6 +6,16 @@ Plataforma digital diseñada para acercar la sabiduría espiritual ancestral al 
 
 El índice vive en [`docs/README.md`](./docs/README.md): operación (base de datos, variables de entorno), sistema visual, rediseño de la tienda 2027 y qué quedó conectado a datos en el panel. Los prototipos y auditorías que ya cumplieron su ciclo se retiraron del árbol y siguen en el historial de Git.
 
+## Red holística (landing, apagada por defecto)
+
+`/red-holistica` (alias `/conexiones`) es la landing pública de la red social
+holística: manifiesto, match por intención, mapa América → Mundo con scroll
+lateral, círculos, Cozy, academia y lista de espera. Se enciende con
+`FEATURE_DK_HOLISTIC_LANDING=true`; apagada, ambas rutas responden 404 y Home
+queda igual. No cobra, no envía correos y no toca la base más allá de
+`CommunityWaitlist`. Guía, estados del formulario, accesibilidad, capturas y QA
+en [`docs/red-holistica/README.md`](./docs/red-holistica/README.md).
+
 ## Limpieza de almacenamiento del navegador
 
 `components/cleanup-provider.tsx` (montado en `app/layout.tsx`) borra al cargar las claves de prototipos antiguos que quedaron en `localStorage`/`sessionStorage` y caduca las cookies de prueba no httpOnly. La lista es cerrada: **nunca** toca el carrito vigente (`dk-holistic-cart-v1`), las cookies de sesión (`next-auth.*`, `dk_customer_session`) ni la previsualización de rol (`dk_role_preview`). La lógica y sus pruebas están en `lib/limpieza-almacenamiento.ts` y `tests/limpieza-almacenamiento.test.mjs`.
