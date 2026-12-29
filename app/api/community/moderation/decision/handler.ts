@@ -6,6 +6,7 @@
  * reportes abiertos y avisa a la autora por correo (transaccional).
  */
 import { NextResponse } from "next/server";
+import { registrarAuditoria } from "../../../../../lib/audit";
 import { requireModerator } from "../../../../../lib/community/authorization";
 import { notifyModeration } from "../../../../../lib/community/email";
 import { failure, firstIssue, readJson } from "../../../../../lib/community/http";
@@ -36,6 +37,21 @@ export async function POST(request: Request) {
     if (!result.ok) return failure(result);
 
     const content = await findAuthor(parsed.data.targetType, parsed.data.targetId);
+
+    // Auditoría (PR E): quién decidió qué sobre qué y por qué. Best-effort:
+    // si `AuditLog` aún no existe, la decisión ya aplicada no se revierte.
+    await registrarAuditoria({
+      actorKind: auth.actor.kind,
+      actorId: auth.actor.id,
+      actorEmail: auth.actor.kind === "staff" ? (auth.actor.email ?? null) : null,
+      action: "MODERATION_DECISION",
+      targetType: parsed.data.targetType,
+      targetId: parsed.data.targetId,
+      customerId: content?.authorId ?? null,
+      reason: parsed.data.reason,
+      metadata: { decision: parsed.data.decision },
+    });
+
     if (content) {
       await notifyModeration({
         customerId: content.authorId,

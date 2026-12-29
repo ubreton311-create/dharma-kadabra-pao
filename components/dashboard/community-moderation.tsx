@@ -21,6 +21,7 @@ const STATUS_LABEL: Record<ModerationQueueItemDto["status"], { text: string; cla
   PENDING: { text: "En revisión", className: "bg-dk-oro/18 text-dk-oro-tinta" },
   HIDDEN: { text: "Oculto", className: "bg-[#f7e8df] text-[#8a3f28]" },
   PUBLISHED: { text: "Publicado", className: "bg-[#e4efe2] text-[#2c5a34]" },
+  REMOVED: { text: "Retirado", className: "bg-dk-linea/60 text-dk-humo" },
 };
 
 const APPEAL_LABEL: Record<ModerationQueueItemDto["appealStatus"], string | null> = {
@@ -45,7 +46,7 @@ function QueueItem({ item }: { item: ModerationQueueItemDto }) {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
 
-  async function decide(decision: "PUBLISHED" | "PENDING" | "HIDDEN") {
+  async function decide(decision: "PUBLISHED" | "PENDING" | "HIDDEN" | "REMOVED") {
     if (!reason.trim()) {
       setError("Escribe el motivo: es lo que verá la autora.");
       return;
@@ -63,7 +64,37 @@ function QueueItem({ item }: { item: ModerationQueueItemDto }) {
       setError(result.error.error);
       return;
     }
-    setDone(decision === "PUBLISHED" ? "Publicada" : decision === "HIDDEN" ? "Ocultada" : "Devuelta a revisión");
+    setDone(
+      decision === "PUBLISHED"
+        ? "Publicada"
+        : decision === "HIDDEN"
+          ? "Ocultada"
+          : decision === "REMOVED"
+            ? "Retirada"
+            : "Devuelta a revisión",
+    );
+    router.refresh();
+  }
+
+  async function resolveAppeal(outcome: "UPHELD" | "OVERTURNED") {
+    if (!reason.trim()) {
+      setError("Escribe el motivo de la resolución: es lo que verá la autora.");
+      return;
+    }
+    setBusy(outcome);
+    setError(null);
+    const result = await communityApi.resolveModerationAppeal({
+      targetType: item.targetType,
+      targetId: item.targetId,
+      outcome,
+      reason: reason.trim(),
+    });
+    setBusy(null);
+    if (!result.ok) {
+      setError(result.error.error);
+      return;
+    }
+    setDone(outcome === "OVERTURNED" ? "Apelación aceptada: vuelve a publicarse" : "Apelación confirmada");
     router.refresh();
   }
 
@@ -145,6 +176,34 @@ function QueueItem({ item }: { item: ModerationQueueItemDto }) {
         >
           {busy === "PENDING" ? "Guardando…" : "Dejar en revisión"}
         </button>
+        <button
+          type="button"
+          onClick={() => void decide("REMOVED")}
+          disabled={busy !== null}
+          className="rounded-full border border-[#8a3522]/60 bg-[#8a3522] px-4 py-1.5 text-[10px] font-semibold uppercase tracking-[.14em] text-white transition hover:brightness-110 disabled:opacity-50"
+        >
+          {busy === "REMOVED" ? "Retirando…" : "Retirar"}
+        </button>
+        {item.appealStatus === "REQUESTED" ? (
+          <>
+            <button
+              type="button"
+              onClick={() => void resolveAppeal("OVERTURNED")}
+              disabled={busy !== null}
+              className="rounded-full border border-[#2c5a34]/60 bg-[#e4efe2] px-4 py-1.5 text-[10px] font-semibold uppercase tracking-[.14em] text-[#2c5a34] transition hover:brightness-105 disabled:opacity-50"
+            >
+              {busy === "OVERTURNED" ? "Resolviendo…" : "Aceptar apelación"}
+            </button>
+            <button
+              type="button"
+              onClick={() => void resolveAppeal("UPHELD")}
+              disabled={busy !== null}
+              className="rounded-full border border-dk-linea bg-white px-4 py-1.5 text-[10px] font-semibold uppercase tracking-[.14em] text-dk-humo transition hover:border-dk-oro disabled:opacity-50"
+            >
+              {busy === "UPHELD" ? "Resolviendo…" : "Confirmar decisión"}
+            </button>
+          </>
+        ) : null}
         {done ? <span className="text-[11px] font-medium text-[#2c5a34]">{done}</span> : null}
       </div>
 
@@ -163,8 +222,8 @@ export function CommunityModeration({ items }: { items: ModerationQueueItemDto[]
       <div className="rounded-[24px] border border-dashed border-dk-oro/45 bg-dk-arena/30 px-6 py-10 text-center">
         <p className="font-display text-xl text-dk-cafe">La cola está vacía</p>
         <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-dk-humo">
-          No hay publicaciones en revisión, ocultas ni apelaciones abiertas. El filtro previo solo
-          detiene amenazas, datos personales o riesgo alto; lo demás se publica.
+          No hay publicaciones en revisión, ocultas, reportadas ni apelaciones abiertas. El filtro
+          previo solo detiene amenazas, datos personales o riesgo alto; lo demás se publica.
         </p>
       </div>
     );

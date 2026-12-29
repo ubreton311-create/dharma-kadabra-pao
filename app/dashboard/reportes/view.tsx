@@ -1,15 +1,16 @@
 /**
- * Dashboard · Reportes
+ * Dashboard · Reportes · Fase lógica PR E
  *
- * Una lectura honesta del estado del negocio y de la comunidad. Esta vista
- * conserva **solo las cifras clave** (miembros activos, publicaciones, reportes
- * abiertos, membresías por vencer y uso de Cozy); los desgloses viven en
- * `/dashboard/comunidad` y `/dashboard/membresias`, que es donde se actúa.
- * Sin gráficas inventadas ni proyecciones: cifras del día con su origen a la
- * vista, y una raya donde no hubo lectura.
+ * Lectura real y agregada del negocio y de la comunidad desde la base:
+ * miembros (membresía o grant vigente), publicaciones por estado, reportes
+ * abiertos/resueltos, membresías por vencer (30 días), lista de espera por
+ * ciudad/país, cursos con inscripciones y avance agregado, uso de Cozy por
+ * conteos y los últimos eventos de auditoría.
  *
- * Cada bloque se lee por separado (`loadCommunityMetrics` devuelve `null` donde
- * no pudo leer), así una tabla que aún no existe no tumba el resto del panel.
+ * Cada bloque se lee por separado (`loadDashboardReport` devuelve `null`
+ * donde no pudo leer) y se pinta «—»: un dato ausente no es un cero. Ningún
+ * bloque selecciona contenido privado: de Cozy solo se cuentan filas por
+ * rol y la bitácora no se consulta.
  */
 
 import Link from "next/link";
@@ -18,12 +19,20 @@ import { AlertTriangle, CircleCheck, CircleDashed } from "lucide-react";
 import { Stat, StatGrid } from "../../../components/dashboard/stat";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../../components/ui/card";
 import { FEATURES, enabledFeatureKeys } from "../../../lib/features";
-import { loadCommunityMetrics, metric } from "../../../lib/dashboard/metrics";
+import { loadCommunityMetrics, loadDashboardReport, metric } from "../../../lib/dashboard/metrics";
 import { paymentsReady } from "../../../lib/payments";
 import { DASHBOARD_HOME_BY_ROLE, getStaffPrincipal } from "../../../lib/rbac";
 import { isRouteAllowedForRole } from "../../../lib/rbac-config";
 
 export const dynamic = "force-dynamic";
+
+const AUDIT_DATE = new Intl.DateTimeFormat("es-MX", {
+  day: "2-digit",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "America/Tijuana",
+});
 
 function Status({ ok, label, detail }: { ok: boolean; label: string; detail: string }) {
   const Icon = ok ? CircleCheck : CircleDashed;
@@ -42,6 +51,15 @@ function Status({ ok, label, detail }: { ok: boolean; label: string; detail: str
   );
 }
 
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <li className="flex items-baseline justify-between gap-3 border-b border-dk-linea/60 py-2 last:border-0">
+      <span className="text-[13px] text-dk-humo">{label}</span>
+      <span className="text-[13px] font-semibold tabular-nums text-dk-cafe">{value}</span>
+    </li>
+  );
+}
+
 export default async function ReportesDashboardPage() {
   const staff = await getStaffPrincipal();
   if (!staff) redirect("/login?callbackUrl=/dashboard/reportes");
@@ -49,10 +67,10 @@ export default async function ReportesDashboardPage() {
     redirect(DASHBOARD_HOME_BY_ROLE[staff.role]);
   }
 
-  const metrics = await loadCommunityMetrics();
+  const [report, metrics] = await Promise.all([loadDashboardReport(), loadCommunityMetrics()]);
   const flags = enabledFeatureKeys();
-  const reports = metrics.openReports ?? 0;
-  const unreadable = Object.values(metrics).filter((value) => value === null).length;
+  const blocks = [report.members, report.posts, report.reports, report.waitlist, report.courses, report.cozy, report.audit];
+  const unreadable = blocks.filter((block) => block === null).length;
 
   return (
     <div className="mx-auto max-w-7xl space-y-7">
@@ -64,7 +82,8 @@ export default async function ReportesDashboardPage() {
           <h1 className="font-display text-4xl text-dk-cafe">Dónde estamos</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-dk-humo">
             Cifras del negocio y de la comunidad, tal como están ahora. Si una lectura falla se
-            muestra una raya, no un cero: un dato ausente no es lo mismo que un dato en cero.
+            muestra una raya, no un cero. Todo es agregado: no se lee el texto de la bitácora ni de
+            las conversaciones de Cozy.
           </p>
         </div>
         <span className="rounded-full border border-dk-linea bg-white px-3 py-1 text-xs text-dk-humo">
@@ -80,8 +99,8 @@ export default async function ReportesDashboardPage() {
         <div role="alert" className="flex items-start gap-2.5 rounded-[26px] border border-[#c8694b]/40 bg-[#f9ece8] px-5 py-4 text-sm leading-6 text-[#8a3522]">
           <AlertTriangle size={17} className="mt-0.5 shrink-0" aria-hidden="true" />
           <span>
-            {unreadable} de 9 lecturas no respondieron. Suele ser la base inaccesible o una tabla de
-            Fase 2 sin aplicar; el resto del panel sigue siendo válido.
+            {unreadable} de 7 lecturas no respondieron. Suele ser la base inaccesible o una tabla
+            aún sin aplicar; el resto del panel sigue siendo válido.
           </span>
         </div>
       ) : null}
@@ -89,22 +108,208 @@ export default async function ReportesDashboardPage() {
       <StatGrid columns={5}>
         <Stat
           label="Miembros activos"
-          value={metric(metrics.activeMemberships)}
-          hint="Membresías con acceso vigente hoy"
+          value={metric(report.members?.activeMembers ?? null)}
+          hint={
+            report.members
+              ? `De ${metric(report.members.totalCustomers)} clientas · membresía o grant vigente`
+              : "Sin lectura"
+          }
           tone="gold"
         />
-        <Stat label="Publicaciones" value={metric(metrics.publishedPosts)} hint="Visibles en el feed" />
+        <Stat
+          label="Publicaciones"
+          value={metric(report.posts?.total ?? null)}
+          hint={
+            report.posts
+              ? `${metric(report.posts.published)} publicadas · ${metric(report.posts.pending)} en revisión`
+              : "Sin lectura"
+          }
+        />
         <Stat
           label="Reportes abiertos"
-          value={metric(metrics.openReports)}
-          hint={reports > 0 ? "Requieren decisión" : "Nada pendiente"}
-          tone={reports > 0 ? "warn" : "plain"}
+          value={metric(report.reports?.open ?? null)}
+          hint={
+            report.reports
+              ? `${metric(report.reports.resolved)} resueltos · ${metric(report.reports.dismissed)} descartados`
+              : "Sin lectura"
+          }
+          tone={report.reports && report.reports.open > 0 ? "warn" : "plain"}
         />
-        {/* Raya, no cero: la cifra depende del cálculo de renovaciones, que no vive aquí. */}
-        <Stat label="Membresías por vencer" value="—" hint="Aún sin lectura en este panel" />
-        {/* Cozy no registra uso por conversación; no se inventa un número. */}
-        <Stat label="Uso de Cozy" value="—" hint="Cozy no registra uso todavía" />
+        <Stat
+          label="Membresías por vencer"
+          value={metric(report.members?.expiring30d ?? null)}
+          hint={report.members ? "Vencen en los próximos 30 días" : "Sin lectura"}
+        />
+        <Stat
+          label="Uso de Cozy"
+          value={metric(report.cozy?.conversations ?? null)}
+          hint={
+            report.cozy
+              ? `${metric(report.cozy.messages)} mensajes guardados · solo conteos`
+              : "Sin lectura"
+          }
+        />
       </StatGrid>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card>
+          <CardHeader>
+            <CardTitle>Publicaciones por estado</CardTitle>
+            <CardDescription>Posts de la comunidad, tal como están hoy.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul>
+              <Row label="Publicadas" value={metric(report.posts?.published ?? null)} />
+              <Row label="En revisión" value={metric(report.posts?.pending ?? null)} />
+              <Row label="Ocultas" value={metric(report.posts?.hidden ?? null)} />
+              <Row label="Retiradas" value={metric(report.posts?.removed ?? null)} />
+              <Row label="Total" value={metric(report.posts?.total ?? null)} />
+            </ul>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Reportes de contenido</CardTitle>
+            <CardDescription>Un contador no decide: resuelve una persona.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul>
+              <Row label="Abiertos" value={metric(report.reports?.open ?? null)} />
+              <Row label="Resueltos" value={metric(report.reports?.resolved ?? null)} />
+              <Row label="Descartados" value={metric(report.reports?.dismissed ?? null)} />
+            </ul>
+            <p className="mt-3 text-[11px] leading-relaxed text-dk-humo">
+              La cola de decisión vive en{" "}
+              <Link href="/dashboard/comunidad" className="font-semibold text-dk-oro-tinta underline underline-offset-4 hover:no-underline">
+                /dashboard/comunidad
+              </Link>
+              .
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Lista de espera por ciudad</CardTitle>
+            <CardDescription>Personas en espera (`CommunityWaitlist`), por lugar.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {report.waitlist ? (
+              report.waitlist.pending === 0 ? (
+                <p className="text-[13px] text-dk-humo">Sin personas en espera por ahora.</p>
+              ) : (
+                <>
+                  <ul>
+                    {report.waitlist.byPlace.map((place) => (
+                      <Row key={place.label} label={place.label} value={metric(place.count)} />
+                    ))}
+                  </ul>
+                  <p className="mt-2 text-[11px] text-dk-humo">
+                    {metric(report.waitlist.pending)} en espera en total.
+                  </p>
+                </>
+              )
+            ) : (
+              <p className="text-[13px] text-dk-humo">Sin lectura.</p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle>Cursos, inscripciones y avance</CardTitle>
+            <CardDescription>Agregado por curso; sin datos de ninguna alumna en particular.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {report.courses ? (
+              <>
+                <p className="text-[13px] text-dk-cafe">
+                  {metric(report.courses.publishedCourses)} cursos publicados ·{" "}
+                  {metric(report.courses.enrollments)} inscripciones ·{" "}
+                  {metric(report.courses.completedLessons)} lecciones completadas
+                </p>
+                {report.courses.byCourse.length === 0 ? (
+                  <p className="mt-3 text-[13px] text-dk-humo">Aún sin inscripciones en los cursos.</p>
+                ) : (
+                  <ul className="mt-2">
+                    {report.courses.byCourse.map((course) => (
+                      <li
+                        key={course.title}
+                        className="flex flex-wrap items-baseline justify-between gap-2 border-b border-dk-linea/60 py-2 last:border-0"
+                      >
+                        <span className="text-[13px] font-medium text-dk-cafe">{course.title}</span>
+                        <span className="text-[12px] tabular-nums text-dk-humo">
+                          {metric(course.enrollments)} inscripciones · {metric(course.completedLessons)} lecciones ·{" "}
+                          {course.progressPercent === null ? "—" : `${course.progressPercent}%`}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            ) : (
+              <p className="text-[13px] text-dk-humo">Sin lectura.</p>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Uso de Cozy</CardTitle>
+            <CardDescription>Conteos por rol; nunca el contenido de una conversación.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul>
+              <Row label="Conversaciones" value={metric(report.cozy?.conversations ?? null)} />
+              <Row label="Mensajes" value={metric(report.cozy?.messages ?? null)} />
+              <Row label="De la clienta" value={metric(report.cozy?.userMessages ?? null)} />
+              <Row label="De Cozy" value={metric(report.cozy?.assistantMessages ?? null)} />
+            </ul>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Auditoría reciente</CardTitle>
+          <CardDescription>
+            Últimos eventos registrados (altas, revocaciones y decisiones de moderación). Solo
+            lectura; nada se edita desde aquí.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {report.audit ? (
+            report.audit.length === 0 ? (
+              <p className="text-[13px] text-dk-humo">Aún no hay eventos registrados.</p>
+            ) : (
+              <ul className="divide-y divide-dk-linea/60">
+                {report.audit.map((event) => (
+                  <li key={event.id} className="grid gap-1 py-2.5 sm:grid-cols-[150px_180px_1fr] sm:gap-3">
+                    <time dateTime={event.at} className="text-[11px] tabular-nums text-dk-humo">
+                      {AUDIT_DATE.format(new Date(event.at))}
+                    </time>
+                    <span className="min-w-0">
+                      <span className="block truncate text-[12px] font-semibold text-dk-cafe">{event.action}</span>
+                      <span className="block truncate text-[11px] text-dk-humo">
+                        {event.targetType}
+                        {event.targetId ? ` · ${event.targetId.slice(0, 12)}…` : ""} · {event.actorLabel}
+                      </span>
+                    </span>
+                    <span className="line-clamp-2 text-[12px] leading-relaxed text-dk-humo">
+                      {event.reason || "—"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )
+          ) : (
+            <p className="text-[13px] text-dk-humo">Sin lectura de auditoría.</p>
+          )}
+        </CardContent>
+      </Card>
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
@@ -131,8 +336,8 @@ export default async function ReportesDashboardPage() {
               />
               <Status
                 ok={FEATURES.FEATURE_DK_MODERATION}
-                label="Filtro previo"
-                detail={FEATURES.FEATURE_DK_MODERATION ? "Activo" : "En pausa; todo se publica"}
+                label="Moderación"
+                detail={FEATURES.FEATURE_DK_MODERATION ? "Activa (filtro y cola)" : "En pausa; la cola no se opera"}
               />
             </ul>
             <p className="mt-3 text-[11px] leading-relaxed text-dk-humo">
@@ -156,7 +361,7 @@ export default async function ReportesDashboardPage() {
                   Cola de moderación y grupos →
                 </Link>
                 <p className="mt-1 text-[11px] leading-snug text-dk-humo">
-                  {metric(metrics.pendingPosts)} en revisión · {metric(metrics.openReports)} reportes abiertos
+                  {metric(report.posts?.pending ?? null)} en revisión · {metric(report.reports?.open ?? null)} reportes abiertos
                 </p>
               </li>
               <li>
@@ -167,8 +372,7 @@ export default async function ReportesDashboardPage() {
                   Membresías, altas e invitaciones →
                 </Link>
                 <p className="mt-1 text-[11px] leading-snug text-dk-humo">
-                  {metric(metrics.invitesUsed)} invitaciones canjeadas · {metric(metrics.waitlistPending)} en lista de
-                  espera
+                  {metric(metrics.invitesUsed)} invitaciones canjeadas · {metric(report.waitlist?.pending ?? metrics.waitlistPending)} en lista de espera
                 </p>
               </li>
             </ul>

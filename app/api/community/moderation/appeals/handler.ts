@@ -5,6 +5,7 @@
  * el contenido a `PUBLISHED`. Solo moderadoras y ADMIN.
  */
 import { NextResponse } from "next/server";
+import { registrarAuditoria } from "../../../../../lib/audit";
 import { requireModerator } from "../../../../../lib/community/authorization";
 import { notifyModeration } from "../../../../../lib/community/email";
 import { failure, firstIssue, readJson } from "../../../../../lib/community/http";
@@ -44,6 +45,19 @@ export async function POST(request: Request) {
             where: { id: parsed.data.targetId },
             select: { authorId: true, body: true },
           });
+
+    // Auditoría (PR E): la resolución de la apelación queda en `AuditLog`.
+    await registrarAuditoria({
+      actorKind: auth.actor.kind,
+      actorId: auth.actor.id,
+      actorEmail: auth.actor.kind === "staff" ? (auth.actor.email ?? null) : null,
+      action: "MODERATION_APPEAL_RESOLVED",
+      targetType: parsed.data.targetType,
+      targetId: parsed.data.targetId,
+      customerId: author?.authorId ?? null,
+      reason: parsed.data.reason,
+      metadata: { outcome: parsed.data.outcome, status: result.data.status },
+    });
 
     if (author) {
       await notifyModeration({

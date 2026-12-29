@@ -12,13 +12,14 @@
  *   equipo y no hereda ningún permiso del dashboard.
  */
 import { NextResponse } from "next/server";
+import { featureEnabled } from "../features";
 import { authorize } from "../rbac";
 import { communityGate } from "./access";
 import { gateFailure } from "./http";
 import { isCommunityModerator } from "./moderators";
 
 export type CommunityActor =
-  | { kind: "staff"; id: string }
+  | { kind: "staff"; id: string; email?: string }
   | { kind: "moderator"; id: string };
 
 export type ActorResult =
@@ -42,8 +43,20 @@ export async function requireCommunityStaff(action: "GET" | "POST" | "PATCH" | "
  * compuerta: flag apagado, sesión vencida, sin membresía).
  */
 export async function requireModerator(): Promise<ActorResult> {
+  // PR E: la moderación entera (cola, decisiones, apelaciones) vive tras
+  // FEATURE_DK_MODERATION. Con el flag apagado, ni ADMIN ni moderadora pasan:
+  // el filtro previo también está en pausa y la cola no se opera.
+  if (!featureEnabled("FEATURE_DK_MODERATION")) {
+    return {
+      ok: false,
+      response: denied("La moderación de la comunidad está desactivada.", "FEATURE_DISABLED"),
+    };
+  }
+
   const staff = await authorize("community", "POST");
-  if (staff.ok) return { ok: true, actor: { kind: "staff", id: staff.principal.id } };
+  if (staff.ok) {
+    return { ok: true, actor: { kind: "staff", id: staff.principal.id, email: staff.principal.email } };
+  }
 
   const gate = await communityGate();
   if (!gate.ok) {

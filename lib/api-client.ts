@@ -679,4 +679,17 @@ export const communityApi = {
       { method: "POST", body: payload },
     );
   },
+
+  /** Resuelve una apelación abierta (solo moderadoras y ADMIN). */
+  resolveModerationAppeal(payload: {
+    targetType: "POST" | "COMMENT";
+    targetId: string;
+    outcome: "UPHELD" | "OVERTURNED";
+    reason: string;
+  }) {
+    return request<{ appeal: { id: string; status: string; appealStatus: string } }>(
+      "/api/community/moderation/appeals",
+      { method: "POST", body: payload },
+    );
+  },
 };
