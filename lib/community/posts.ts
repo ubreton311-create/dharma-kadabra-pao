@@ -7,6 +7,17 @@
  * (`postViewDenial`), de modo que el detalle y el listado nunca se contradicen.
  */
 import { resolveDb, type CommunityDb } from "./db";
+import { notifyModeration } from "./email";
+import {
+  AUTO_MODERATOR,
+  COMMENT_FREQUENCY_LIMIT,
+  FREQUENCY_WINDOW_MINUTES,
+  POST_FREQUENCY_LIMIT,
+  moderationFeatureEnabled,
+  normalizeForDuplicate,
+  reviewContent,
+  verdictStatus,
+} from "./moderation-policy";
 import { loadViewerContext, postViewDenial, toAuthorDto, toPostDto, type PostRow } from "./feed";
 import { notify } from "./notifications";
 import type {
@@ -51,6 +62,60 @@ const notFound = (error = "No encontramos esa publicación."): CommunityFailure 
 });
 
 const invalid = (error: string, code = "INVALID"): CommunityFailure => ({ ok: false, status: 400, error, code });
+
+/**
+ * Aplica el filtro previo (§13) y devuelve lo que hay que guardar.
+ *
+ * Con `FEATURE_DK_MODERATION` apagado todo se publica; con el flag encendido,
+ * el veredicto decide entre `PUBLISHED`, `PENDING` (revisión humana) y `HIDDEN`
+ * (riesgo alto). Nunca borra: la fila se guarda igual y su autora conserva el
+ * contenido para editarlo o apelar.
+ */
+async function evaluateSubmission(
+  client: CommunityDb,
+  input: { authorId: string; body: string; kind: "post" | "comment" },
+): Promise<{
+  status: "PUBLISHED" | "PENDING" | "HIDDEN";
+  moderationReason: string | null;
+  moderatedBy: string | null;
+  moderatedAt: Date | null;
+}> {
+  const clean = { status: "PUBLISHED" as const, moderationReason: null, moderatedBy: null, moderatedAt: null };
+  if (!moderationFeatureEnabled()) return clean;
+
+  const since = new Date(Date.now() - FREQUENCY_WINDOW_MINUTES * 60_000);
+  const recent = (await (input.kind === "post"
+    ? client.post.findMany({
+        where: { authorId: input.authorId, createdAt: { gte: since }, status: { not: "REMOVED" } },
+        select: { body: true },
+        orderBy: { createdAt: "desc" },
+        take: 10,
+      })
+    : client.comment.findMany({
+        where: { authorId: input.authorId, createdAt: { gte: since }, status: { not: "REMOVED" } },
+        select: { body: true },
+        orderBy: { createdAt: "desc" },
+        take: 10,
+      }))) as Array<{ body: string }>;
+
+  const normalized = normalizeForDuplicate(input.body);
+  const duplicate = recent.some((row) => normalizeForDuplicate(row.body) === normalized);
+
+  const verdict = reviewContent({
+    body: input.body,
+    recentCount: recent.length,
+    frequencyLimit: input.kind === "post" ? POST_FREQUENCY_LIMIT : COMMENT_FREQUENCY_LIMIT,
+    duplicate,
+  });
+
+  if (verdict.action === "PUBLISH") return clean;
+  return {
+    status: verdictStatus(verdict),
+    moderationReason: verdict.reason,
+    moderatedBy: AUTO_MODERATOR,
+    moderatedAt: new Date(),
+  };
+}
 
 export interface CreatePostInput {
   authorId: string;
@@ -100,12 +165,19 @@ export async function createPost(
     groupId = input.groupId;
   }
 
+  const moderation = await evaluateSubmission(client, {
+    authorId: input.authorId,
+    body,
+    kind: "post",
+  });
+
   const created = await client.post.create({
     data: {
       authorId: input.authorId,
       body,
       visibility,
       groupId,
+      ...moderation,
       ...(media.length > 0
         ? {
             media: {
@@ -121,6 +193,20 @@ export async function createPost(
     },
     include: POST_INCLUDE(input.authorId),
   });
+
+  if (moderation.status !== "PUBLISHED") {
+    // §13: la autora se entera de inmediato y por escrito, con el motivo y la
+    // vía de apelación. El aviso nunca incluye datos de terceros.
+    await notifyModeration({
+      customerId: input.authorId,
+      targetType: "POST",
+      targetId: created.id,
+      decision: moderation.status,
+      reason: moderation.moderationReason,
+      excerpt: body,
+      postId: created.id,
+    }, client).catch((error) => console.error("[community] Aviso de moderación:", error));
+  }
 
   return { ok: true, data: toPostDto(created as PostRow, input.authorId) };
 }
@@ -276,12 +362,19 @@ export async function addComment(
     }
   }
 
+  const moderation = await evaluateSubmission(client, {
+    authorId: input.authorId,
+    body,
+    kind: "comment",
+  });
+
   const created = await client.comment.create({
     data: {
       postId: input.postId,
       authorId: input.authorId,
       body,
       parentId: input.parentId ?? null,
+      ...moderation,
     },
     include: {
       author: {
@@ -294,18 +387,32 @@ export async function addComment(
     },
   });
 
-  await client.post.update({
-    where: { id: input.postId },
-    data: { commentCount: { increment: 1 } },
-  });
+  // Un comentario en revisión no suma al contador ni avisa a la autora del
+  // post: para el resto de la comunidad todavía no existe.
+  if (moderation.status === "PUBLISHED") {
+    await client.post.update({
+      where: { id: input.postId },
+      data: { commentCount: { increment: 1 } },
+    });
 
-  await notify(client, {
-    customerId: row.authorId,
-    actorId: input.authorId,
-    type: "COMMENT",
-    postId: input.postId,
-    body: "comentó tu publicación",
-  });
+    await notify(client, {
+      customerId: row.authorId,
+      actorId: input.authorId,
+      type: "COMMENT",
+      postId: input.postId,
+      body: "comentó tu publicación",
+    });
+  } else {
+    await notifyModeration({
+      customerId: input.authorId,
+      targetType: "COMMENT",
+      targetId: created.id,
+      decision: moderation.status,
+      reason: moderation.moderationReason,
+      excerpt: body,
+      postId: input.postId,
+    }, client).catch((error) => console.error("[community] Aviso de moderación:", error));
+  }
 
   return {
     ok: true,
@@ -316,6 +423,9 @@ export async function addComment(
       body: created.body,
       parentId: created.parentId ?? null,
       createdAt: new Date(created.createdAt).toISOString(),
+      status: moderation.status,
+      pending: moderation.status === "PENDING",
+      moderationReason: moderation.moderationReason,
       canEdit: created.authorId === input.authorId,
     },
   };
@@ -335,7 +445,11 @@ export async function listComments(
   const rows = await client.comment.findMany({
     where: {
       postId,
-      status: "PUBLISHED",
+      // Lo propio en revisión u oculto sigue visible para su autora, con aviso.
+      OR: [
+        { status: "PUBLISHED" },
+        { status: { in: ["PENDING", "HIDDEN"] }, authorId: viewerId },
+      ],
       ...(blockedIds.length > 0 ? { authorId: { notIn: blockedIds } } : {}),
     },
     orderBy: { createdAt: "asc" },
@@ -359,6 +473,9 @@ export async function listComments(
       body: row.body,
       parentId: row.parentId ?? null,
       createdAt: new Date(row.createdAt).toISOString(),
+      status: (row.status ?? "PUBLISHED") as "PUBLISHED" | "PENDING" | "HIDDEN",
+      pending: row.status === "PENDING",
+      moderationReason: row.moderationReason ?? null,
       canEdit: row.authorId === viewerId,
     })),
   };

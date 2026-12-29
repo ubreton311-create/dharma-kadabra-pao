@@ -95,7 +95,7 @@ export default async function MiCuentaPage({
             membershipUntil={membershipUntil}
             canPay={paymentsReady()}
             paidNotice={params.pago === "ok"}
-            communityEnabled={FEATURES.COMMUNITY_ENABLED}
+            communityEnabled={FEATURES.FEATURE_DK_MEMBER_PROFILE}
             communityFeedEnabled={FEATURES.FEATURE_DK_COMMUNITY}
           />
         </section>

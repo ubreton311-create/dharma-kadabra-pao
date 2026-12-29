@@ -157,7 +157,8 @@ export type ApiResource =
   | "system"
   | "availability"
   | "analytics"
-  | "memberships";
+  | "memberships"
+  | "community";
 
 /**
  * Matriz de autorización de la API: recurso → método HTTP → roles permitidos.
@@ -254,6 +255,17 @@ export const API_PERMISSIONS: Record<ApiResource, Partial<Record<ApiAction, read
     // La pide la clienta desde su cuenta; el cobro manual lo registra ADMIN.
     POST: ["CLIENT"],
     PATCH: ["ADMIN"],
+  },
+  community: {
+    // Operación de la comunidad (Apéndice §8): invitaciones, lista de espera,
+    // permisos de moderación y cola. Es panel administrativo, así que solo
+    // ADMIN. Las moderadoras de la comunidad NO pasan por esta matriz: se
+    // validan con `CommunityModerator` y permisos acotados
+    // (`lib/community/moderators.ts`), nunca con un rol del equipo.
+    GET: ["ADMIN"],
+    POST: ["ADMIN"],
+    PATCH: ["ADMIN"],
+    DELETE: ["ADMIN"],
   },
 };
 

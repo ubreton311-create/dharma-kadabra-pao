@@ -8,9 +8,9 @@
  *
  * Reglas de visibilidad del feed:
  *
- * - Solo `PUBLISHED`. Lo oculto por moderación (`HIDDEN`) no aparece nunca en
- *   el feed: la autora lo ve en el detalle con un aviso. Lo retirado
- *   (`REMOVED`) no se ve en ningún sitio.
+ * - `PUBLISHED` para todo el mundo. `PENDING` (en revisión) y `HIDDEN`
+ *   (oculto por moderación) solo los ve **su autora**, con el aviso y el motivo;
+ *   `REMOVED` no se ve en ningún sitio, ni siquiera para ella.
  * - Quien bloqueó y quien fue bloqueado dejan de verse en AMBAS direcciones.
  * - Una publicación `GROUP` solo se ve si eres miembro de ese grupo.
  * - Una publicación `COMMUNITY` la ve cualquier miembro con `COMMUNITY_ACCESS`.
@@ -44,7 +44,11 @@ export interface PostRow {
   groupId: string | null;
   body: string;
   visibility: "COMMUNITY" | "GROUP";
-  status: "PUBLISHED" | "HIDDEN" | "REMOVED";
+  status: "PUBLISHED" | "PENDING" | "HIDDEN" | "REMOVED";
+  moderationReason?: string | null;
+  moderatedBy?: string | null;
+  moderatedAt?: Date | null;
+  appealStatus?: "NONE" | "REQUESTED" | "UPHELD" | "OVERTURNED" | null;
   commentCount: number;
   reactionCount: number;
   createdAt: Date;
@@ -112,22 +116,30 @@ export function buildPostWhere({
   memberGroupIds,
   groupId,
 }: FeedWhereOptions): Record<string, unknown> {
-  const where: Record<string, unknown> = { status: "PUBLISHED" };
+  const where: Record<string, unknown> = {};
 
   if (blockedIds.length > 0) where.authorId = { notIn: [...blockedIds] };
 
   if (groupId) {
     where.groupId = groupId;
     where.visibility = "GROUP";
+    // En el feed del grupo, lo que está en revisión u oculto solo lo ve su autora.
+    where.OR = [
+      { status: "PUBLISHED" },
+      { status: { in: ["PENDING", "HIDDEN"] }, authorId: viewerId },
+    ];
     return where;
   }
 
   where.OR = [
-    { visibility: "COMMUNITY" },
-    { visibility: "GROUP", groupId: { in: [...memberGroupIds] } },
+    { status: "PUBLISHED", visibility: "COMMUNITY" },
+    { status: "PUBLISHED", visibility: "GROUP", groupId: { in: [...memberGroupIds] } },
     // Una publicación propia de un grupo al que ya no perteneces se sigue
     // mostrando: es tuya y no depende de la membresía.
-    { visibility: "GROUP", authorId: viewerId },
+    { status: "PUBLISHED", visibility: "GROUP", authorId: viewerId },
+    // Lo propio en revisión u oculto sigue visible para su autora, con aviso.
+    { status: "PENDING", authorId: viewerId },
+    { status: "HIDDEN", authorId: viewerId },
   ];
 
   return where;
@@ -139,7 +151,7 @@ export interface PostViewContext {
   memberGroupIds: readonly string[];
 }
 
-export type PostViewDenial = "REMOVED" | "HIDDEN" | "BLOCKED" | "NOT_GROUP_MEMBER";
+export type PostViewDenial = "REMOVED" | "PENDING" | "HIDDEN" | "BLOCKED" | "NOT_GROUP_MEMBER";
 
 /** `null` si se puede ver; si no, el motivo (para responder 404/403). */
 export function postViewDenial(
@@ -147,6 +159,7 @@ export function postViewDenial(
   context: PostViewContext,
 ): PostViewDenial | null {
   if (post.status === "REMOVED") return "REMOVED";
+  if (post.status === "PENDING" && post.authorId !== context.viewerId) return "PENDING";
   if (post.status === "HIDDEN" && post.authorId !== context.viewerId) return "HIDDEN";
   if (context.blockedIds.includes(post.authorId)) return "BLOCKED";
   if (post.visibility === "GROUP") {
@@ -177,7 +190,10 @@ export function toPostDto(post: PostRow, viewerId: string): CommunityPostDto {
     reactionCount: post.reactionCount,
     myReaction,
     saved: (post.savedBy?.length ?? 0) > 0,
+    status: post.status === "REMOVED" ? "HIDDEN" : post.status,
     hidden: post.status === "HIDDEN",
+    pending: post.status === "PENDING",
+    moderationReason: post.moderationReason ?? null,
     canEdit: post.authorId === viewerId && post.status !== "REMOVED",
   };
 }

@@ -22,6 +22,7 @@ export interface CommunityDb {
     findUnique(args?: Args): Promise<Row | null>;
     create(args: Args): Promise<Row>;
     update(args: Args): Promise<Row>;
+    count(args?: Args): Promise<number>;
   };
   postMedia: {
     createMany(args: Args): Promise<{ count: number }>;
@@ -64,6 +65,7 @@ export interface CommunityDb {
     findMany(args?: Args): Promise<Row[]>;
     create(args: Args): Promise<Row>;
     count(args?: Args): Promise<number>;
+    updateMany(args: Args): Promise<{ count: number }>;
   };
   userBlock: {
     findMany(args?: Args): Promise<Row[]>;
@@ -79,6 +81,40 @@ export interface CommunityDb {
     create(args: Args): Promise<Row>;
     count(args?: Args): Promise<number>;
     updateMany(args: Args): Promise<{ count: number }>;
+  };
+  memberProfile: {
+    findUnique(args?: Args): Promise<Row | null>;
+    findMany(args?: Args): Promise<Row[]>;
+  };
+  // Operación de la comunidad (§3): invitaciones, lista de espera y permisos
+  // de moderación acotados.
+  communityInvite: {
+    findUnique(args?: Args): Promise<Row | null>;
+    findMany(args?: Args): Promise<Row[]>;
+    create(args: Args): Promise<Row>;
+    update(args: Args): Promise<Row>;
+  };
+  communityWaitlist: {
+    findUnique(args?: Args): Promise<Row | null>;
+    findMany(args?: Args): Promise<Row[]>;
+    create(args: Args): Promise<Row>;
+    update(args: Args): Promise<Row>;
+    count(args?: Args): Promise<number>;
+  };
+  communityModerator: {
+    findUnique(args?: Args): Promise<Row | null>;
+    findMany(args?: Args): Promise<Row[]>;
+    create(args: Args): Promise<Row>;
+    update(args: Args): Promise<Row>;
+  };
+  // Buzón de correo (§4): se escribe antes de enviar, para reintentar sin
+  // duplicar (clave de idempotencia única).
+  emailOutbox: {
+    findUnique(args?: Args): Promise<Row | null>;
+    findMany(args?: Args): Promise<Row[]>;
+    create(args: Args): Promise<Row>;
+    update(args: Args): Promise<Row>;
+    count(args?: Args): Promise<number>;
   };
 }
 

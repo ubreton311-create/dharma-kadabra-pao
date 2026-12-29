@@ -31,7 +31,7 @@ export const metadata: Metadata = pageMetadata({
 });
 
 export default async function MiCuentaPerfilPage() {
-  if (!FEATURES.COMMUNITY_ENABLED) redirect("/mi-cuenta");
+  if (!FEATURES.FEATURE_DK_MEMBER_PROFILE) redirect("/mi-cuenta");
 
   const session = await getCustomerSession();
   if (!session) redirect("/mi-cuenta?callbackUrl=/mi-cuenta/perfil");
@@ -86,6 +86,9 @@ async function loadOrCreateProfile(customerId: string, customerName: string): Pr
       avatarUrl: row.avatarUrl,
       interests: row.interests,
       visibility: row.visibility,
+      // Columna nueva (Apéndice §4): hasta regenerar el cliente Prisma, el tipo
+      // generado aún no la declara, pero la fila sí la trae.
+      emailActivityOptIn: (row as { emailActivityOptIn?: boolean }).emailActivityOptIn === true,
       onboardingCompletedAt: row.onboardingCompletedAt?.toISOString() ?? null,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),

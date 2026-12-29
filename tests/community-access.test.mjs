@@ -13,6 +13,11 @@ registerHooks({
     if (specifier === "../rbac" || specifier.endsWith("/lib/rbac")) {
       return asModule("export const getCustomerPrincipal = async () => null;");
     }
+    // `access.ts` consulta el estado de la cookie para distinguir SESSION_EXPIRED.
+    // En los tests la sesión siempre se inyecta por `getSessionState`.
+    if (specifier === "next/headers") {
+      return asModule("export const cookies = async () => ({ get: () => undefined });");
+    }
     if (specifier === "../prisma" || specifier === "./prisma") {
       return { url: "data:text/javascript,export const prisma = {};", shortCircuit: true };
     }
@@ -30,13 +35,28 @@ const { COMMUNITY_DENIALS, communityFeatureEnabled, communityGate, communityPage
 /* ------------------------------ flag ------------------------------------- */
 
 test("el flag nace apagado: sin variables no hay comunidad", () => {
-  assert.equal(communityFeatureEnabled({}, { FEATURE_DK_COMMUNITY: false }), false);
+  assert.equal(communityFeatureEnabled({}), false);
+  assert.equal(communityFeatureEnabled({ FEATURE_DK_COMMUNITY: "" }), false);
+  assert.equal(communityFeatureEnabled({ FEATURE_DK_COMMUNITY: "   " }), false);
 });
 
-test("el flag se enciende con la variable pública o con la privada", () => {
-  assert.equal(communityFeatureEnabled({ NEXT_PUBLIC_FEATURE_DK_COMMUNITY: "1" }, { FEATURE_DK_COMMUNITY: false }), true);
-  assert.equal(communityFeatureEnabled({ FEATURE_DK_COMMUNITY: "1" }, { FEATURE_DK_COMMUNITY: false }), true);
-  assert.equal(communityFeatureEnabled({ NEXT_PUBLIC_FEATURE_DK_COMMUNITY: "0" }, { FEATURE_DK_COMMUNITY: false }), false);
+test("el parser es estricto: solo `true` enciende el flag", () => {
+  assert.equal(communityFeatureEnabled({ FEATURE_DK_COMMUNITY: "true" }), true);
+  assert.equal(communityFeatureEnabled({ FEATURE_DK_COMMUNITY: " TRUE " }), true);
+  assert.equal(communityFeatureEnabled({ FEATURE_DK_COMMUNITY: "false" }), false);
+  // Lo que antes encendía (`1`) ya no vale: un typo no abre la comunidad.
+  assert.equal(communityFeatureEnabled({ FEATURE_DK_COMMUNITY: "1" }), false);
+  assert.equal(communityFeatureEnabled({ FEATURE_DK_COMMUNITY: "sí" }), false);
+});
+
+test("los alias heredados siguen leyéndose para no apagar la Fase 1 en el cambio", () => {
+  assert.equal(communityFeatureEnabled({ NEXT_PUBLIC_FEATURE_DK_COMMUNITY: "1" }), true);
+  assert.equal(communityFeatureEnabled({ NEXT_PUBLIC_FEATURE_DK_COMMUNITY: "0" }), false);
+  // La variable nueva manda sobre el alias.
+  assert.equal(
+    communityFeatureEnabled({ FEATURE_DK_COMMUNITY: "false", NEXT_PUBLIC_FEATURE_DK_COMMUNITY: "1" }),
+    false,
+  );
 });
 
 /* --------------------------- guardia de API ------------------------------ */
@@ -56,14 +76,27 @@ test("con el flag apagado la API responde 403 y ni siquiera mira la sesión", as
   assert.equal(gate.status, 403);
 });
 
-test("sin sesión de clienta la API responde 401", async () => {
+test("sin sesión de clienta la API responde 401 SESSION_REQUIRED", async () => {
   const gate = await communityGate({
     featureEnabled: () => true,
     getPrincipal: async () => null,
+    getSessionState: async () => ({ status: "none" }),
   });
   assert.equal(gate.ok, false);
   assert.equal(gate.status, 401);
   assert.equal(gate.code, "SESSION_REQUIRED");
+});
+
+test("con la cookie vencida la API distingue SESSION_EXPIRED", async () => {
+  const gate = await communityGate({
+    featureEnabled: () => true,
+    getPrincipal: async () => null,
+    getSessionState: async () => ({ status: "expired" }),
+  });
+  assert.equal(gate.ok, false);
+  assert.equal(gate.status, 401);
+  assert.equal(gate.code, "SESSION_EXPIRED");
+  assert.match(COMMUNITY_DENIALS.SESSION_EXPIRED.error, /sesión venció/i);
 });
 
 test("con sesión pero sin COMMUNITY_ACCESS responde 403 MEMBERSHIP_REQUIRED", async () => {

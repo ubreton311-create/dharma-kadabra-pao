@@ -5,6 +5,9 @@
  * pulsar la retira), guardar, comentar, reportar y bloquear a la autora. Todas
  * son optimistas en la UI y se corrigen con la respuesta del servidor, que es
  * la que manda (incluye el contador real de reacciones).
+ *
+ * Si el filtro previo dejó la publicación en revisión (`PENDING`) u oculta
+ * (`HIDDEN`), la autora ve el motivo y puede apelar desde aquí mismo (§13).
  */
 "use client";
 
@@ -36,6 +39,8 @@ export function PostCard({
   const [busy, setBusy] = useState(false);
   const [panel, setPanel] = useState<"none" | "report" | "block">("none");
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [appeal, setAppeal] = useState<"idle" | "sending" | "sent">("idle");
+  const flagged = post.status !== "PUBLISHED";
 
   async function react(type: CommunityReactionType) {
     if (busy) return;
@@ -62,6 +67,18 @@ export function PostCard({
     }
     onChanged({ ...post, saved: result.data.saved });
     setFeedback(result.data.saved ? "Guardada. La encuentras en tu espacio." : "Quitada de guardadas.");
+  }
+
+  async function sendAppeal() {
+    if (appeal === "sending" || appeal === "sent") return;
+    setAppeal("sending");
+    const result = await communityApi.appealPost(post.id);
+    if (!result.ok) {
+      setAppeal("idle");
+      setFeedback(result.error.error);
+      return;
+    }
+    setAppeal("sent");
   }
 
   async function blockAuthor() {
@@ -103,14 +120,37 @@ export function PostCard({
           </div>
         </div>
 
-        {post.hidden ? (
+        {flagged ? (
           <span className="rounded-full border border-dk-oro bg-dk-oro/15 px-3 py-1 text-[10px] font-semibold uppercase tracking-[.14em] text-dk-oro-tinta">
-            En revisión
+            {post.pending ? "En revisión" : "Oculto"}
           </span>
         ) : null}
       </header>
 
       <p className="mt-4 whitespace-pre-line text-[15px] leading-[1.75] text-dk-cafe">{post.body}</p>
+
+      {flagged && post.author.isViewer ? (
+        <div className="mt-4 rounded-xl border border-dk-oro/40 bg-dk-oro/10 px-4 py-3">
+          <p className="text-[12px] font-semibold uppercase tracking-[.14em] text-dk-oro-tinta">
+            {post.pending ? "En revisión" : "Oculto por moderación"}
+          </p>
+          {post.moderationReason ? (
+            <p className="mt-1 text-[13px] leading-relaxed text-dk-cafe">{post.moderationReason}</p>
+          ) : null}
+          <p className="mt-1 text-[12px] leading-relaxed text-dk-humo">
+            Solo tú puedes ver{" "}
+            {post.pending ? "esta publicación" : "esta publicación"} mientras se revisa.
+          </p>
+          <button
+            type="button"
+            onClick={sendAppeal}
+            disabled={appeal === "sending" || appeal === "sent"}
+            className="mt-2 text-[11px] font-semibold uppercase tracking-[.12em] text-dk-oro-tinta underline underline-offset-4 disabled:opacity-60"
+          >
+            {appeal === "sent" ? "Apelación enviada" : appeal === "sending" ? "Enviando…" : "Apelar esta decisión"}
+          </button>
+        </div>
+      ) : null}
 
       {post.media.length > 0 ? (
         <ul className="mt-4 grid gap-2 sm:grid-cols-2">

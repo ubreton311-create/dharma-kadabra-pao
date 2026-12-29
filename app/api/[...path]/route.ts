@@ -9,6 +9,14 @@ import * as availability from "../availability/handler";
 import * as availabilityMe from "../availability/me/handler";
 import * as collaborators from "../collaborators/handler";
 import * as communityBlocks from "../community/blocks/handler";
+import * as communityInvites from "../community/invites/handler";
+import * as communityInviteRedeem from "../community/invites/redeem/handler";
+import * as communityMedia from "../community/media/handler";
+import * as communityModerationAppeals from "../community/moderation/appeals/handler";
+import * as communityModerationDecision from "../community/moderation/decision/handler";
+import * as communityModerationQueue from "../community/moderation/queue/handler";
+import * as communityModerators from "../community/moderators/handler";
+import * as communityWaitlist from "../community/waitlist/handler";
 import * as communityFeed from "../community/feed/handler";
 import * as communityGroups from "../community/groups/handler";
 import * as communityGroupById from "../community/groups/[id]/handler";
@@ -16,6 +24,7 @@ import * as communityGroupJoin from "../community/groups/[id]/join/handler";
 import * as communityNotifications from "../community/notifications/handler";
 import * as communityPosts from "../community/posts/handler";
 import * as communityPostById from "../community/posts/[id]/handler";
+import * as communityPostAppeal from "../community/posts/[id]/appeal/handler";
 import * as communityPostComments from "../community/posts/[id]/comments/handler";
 import * as communityPostReactions from "../community/posts/[id]/reactions/handler";
 import * as communityPostSave from "../community/posts/[id]/save/handler";
@@ -26,6 +35,7 @@ import * as membershipById from "../memberships/[id]/handler";
 import * as meEntitlements from "../me/entitlements/handler";
 import * as memberProfile from "../mi-cuenta/perfil/handler";
 import * as memberAvatar from "../mi-cuenta/perfil/avatar/handler";
+import * as communityDigestCron from "../cron/community-digest/handler";
 import * as notifications from "../cron/notifications/handler";
 import * as customerAuth from "../customer-auth/handler";
 import * as events from "../events/handler";
@@ -105,7 +115,22 @@ const routeHandlers: Record<string, HandlerGroup> = {
     GET: communityNotifications.GET,
     PATCH: communityNotifications.PATCH,
   },
+  // Operación de la comunidad (Apéndice §3 y §8).
+  "community/media": { POST: communityMedia.POST },
+  "community/moderation/queue": { GET: communityModerationQueue.GET },
+  "community/moderation/decision": { POST: communityModerationDecision.POST },
+  "community/moderation/appeals": { POST: communityModerationAppeals.POST },
+  "community/posts/[id]/appeal": { POST: communityPostAppeal.POST },
+  "community/invites": { GET: communityInvites.GET, POST: communityInvites.POST },
+  "community/invites/redeem": { POST: communityInviteRedeem.POST },
+  "community/waitlist": { GET: communityWaitlist.GET, POST: communityWaitlist.POST },
+  "community/moderators": {
+    GET: communityModerators.GET,
+    POST: communityModerators.POST,
+    DELETE: communityModerators.DELETE,
+  },
   "cron/notifications": { GET: notifications.GET, POST: notifications.POST },
+  "cron/community-digest": { GET: communityDigestCron.GET },
   "customer-auth": { POST: customerAuth.POST, DELETE: customerAuth.DELETE },
   events: { GET: events.GET, POST: events.POST },
   memberships: { POST: memberships.POST },
@@ -140,7 +165,7 @@ const routeHandlers: Record<string, HandlerGroup> = {
  * segmentos dinámicos (`posts/[id]/comments`, `groups/[id]/join`) y así el
  * mapeo queda en una sola función legible en vez de en cinco `if` sueltos.
  */
-const COMMUNITY_POST_SUBROUTES = new Set(["comments", "reactions", "save"]);
+const COMMUNITY_POST_SUBROUTES = new Set(["comments", "reactions", "save", "appeal"]);
 
 function resolveCommunityEndpoint(path: string[]) {
   const rest = path.slice(1);

@@ -36,8 +36,37 @@ export const COMMUNITY_NOTIFICATION_TYPES = [
 ] as const;
 export type CommunityNotificationType = (typeof COMMUNITY_NOTIFICATION_TYPES)[number];
 
-/** A los 3 reportes abiertos distintos el contenido se oculta solo. */
-export const REPORT_AUTO_HIDE_THRESHOLD = 3;
+/**
+ * Estados editoriales que la UI puede llegar a mostrar. `REMOVED` no aparece
+ * nunca (ni para su autora), por eso queda fuera del DTO visible.
+ *
+ * El ocultado automático por número de reportes se retiró (§13): un contador
+ * no decide visibilidad. Solo el filtro previo oculta de inmediato, y únicamente
+ * ante amenazas, datos personales expuestos o riesgo alto.
+ */
+export const COMMUNITY_CONTENT_STATUSES = ["PUBLISHED", "PENDING", "HIDDEN"] as const;
+export type CommunityContentStatus = (typeof COMMUNITY_CONTENT_STATUSES)[number];
+
+export const CONTENT_STATUS_LABELS: Readonly<Record<CommunityContentStatus | "REMOVED", string>> = {
+  PUBLISHED: "Publicado",
+  PENDING: "En revisión",
+  HIDDEN: "Oculto por moderación",
+  REMOVED: "Retirado",
+};
+
+/** Ventana para apelar una decisión de moderación (§13). */
+export const APPEAL_WINDOW_DAYS = 15;
+
+/** Etiquetas de las señales del filtro previo, en lenguaje de la clienta. */
+export const MODERATION_SIGNAL_LABELS = {
+  THREATS: "amenaza",
+  PII: "datos personales expuestos",
+  SPAM: "spam o promoción",
+  LINKS: "enlaces repetidos",
+  INSULTS: "insultos",
+  FREQUENCY: "demasiadas publicaciones seguidas",
+  DUPLICATE: "publicación repetida",
+} as const;
 
 /** Tope de publicaciones por página del feed. */
 export const FEED_PAGE_SIZE = 10;
@@ -115,8 +144,14 @@ export interface CommunityPostDto {
   /** Reacción de quien mira, o `null`. */
   myReaction: CommunityReactionType | null;
   saved: boolean;
+  /** Estado editorial visible para quien mira. */
+  status: CommunityContentStatus;
   /** Solo para la autora: la moderación ocultó la publicación. */
   hidden: boolean;
+  /** Solo para la autora: el filtro previo la dejó en revisión. */
+  pending: boolean;
+  /** Motivo que verá la autora (nunca datos de quien reportó). */
+  moderationReason: string | null;
   canEdit: boolean;
 }
 
@@ -127,6 +162,10 @@ export interface CommunityCommentDto {
   body: string;
   parentId: string | null;
   createdAt: string;
+  status: CommunityContentStatus;
+  /** Solo para la autora: el comentario espera revisión. */
+  pending: boolean;
+  moderationReason: string | null;
   canEdit: boolean;
 }
 
@@ -160,6 +199,51 @@ export interface BlockedMemberDto {
   customerId: string;
   displayName: string;
   blockedAt: string;
+}
+
+/** Elemento de la cola de moderación (panel administrativo). */
+export interface ModerationQueueItemDto {
+  id: string;
+  targetType: "POST" | "COMMENT";
+  targetId: string;
+  authorId: string;
+  authorName: string;
+  body: string;
+  status: CommunityContentStatus;
+  moderationReason: string | null;
+  moderatedBy: string | null;
+  moderatedAt: string | null;
+  appealStatus: "NONE" | "REQUESTED" | "UPHELD" | "OVERTURNED";
+  openReports: number;
+  createdAt: string;
+}
+
+/** Invitación de un solo uso (§3). El token en claro solo se devuelve al crearla. */
+export interface CommunityInviteDto {
+  id: string;
+  email: string;
+  expiresAt: string;
+  usedAt: string | null;
+  createdAt: string;
+}
+
+export interface CommunityWaitlistDto {
+  id: string;
+  email: string;
+  note: string;
+  status: "PENDING" | "INVITED" | "REJECTED" | "ARCHIVED";
+  invitedAt: string | null;
+  createdAt: string;
+}
+
+export interface CommunityModeratorDto {
+  id: string;
+  customerId: string;
+  displayName: string;
+  grantedBy: string;
+  grantedAt: string;
+  revokedAt: string | null;
+  reason: string;
 }
 
 export interface FeedPage {

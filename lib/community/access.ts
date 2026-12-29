@@ -14,12 +14,17 @@
  * «falta membresía» para poder redirigir o mostrar la invitación a /planes.
  */
 import { canAccess, type EntitlementKey } from "../entitlements";
-import { FEATURES } from "../features";
+import { featureEnabled } from "../features";
 import { getCustomerPrincipal } from "../rbac";
+import { getCustomerSessionState, type CustomerSessionState } from "../customer-auth";
 
 export const COMMUNITY_ENTITLEMENT: EntitlementKey = "COMMUNITY_ACCESS";
 
-export type CommunityDenialCode = "FEATURE_DISABLED" | "SESSION_REQUIRED" | "MEMBERSHIP_REQUIRED";
+export type CommunityDenialCode =
+  | "FEATURE_DISABLED"
+  | "SESSION_REQUIRED"
+  | "SESSION_EXPIRED"
+  | "MEMBERSHIP_REQUIRED";
 
 export type CommunityGate =
   | { ok: true; customerId: string }
@@ -28,6 +33,10 @@ export type CommunityGate =
 export const COMMUNITY_DENIALS: Readonly<Record<CommunityDenialCode, { status: 401 | 403; error: string }>> = {
   FEATURE_DISABLED: { status: 403, error: "La comunidad está desactivada." },
   SESSION_REQUIRED: { status: 401, error: "Inicia sesión para entrar a la comunidad." },
+  SESSION_EXPIRED: {
+    status: 401,
+    error: "Tu sesión venció. Vuelve a iniciar sesión para continuar.",
+  },
   MEMBERSHIP_REQUIRED: {
     status: 403,
     error: "La comunidad es parte de la membresía anual. Actívala para entrar.",
@@ -35,24 +44,18 @@ export const COMMUNITY_DENIALS: Readonly<Record<CommunityDenialCode, { status: 4
 };
 
 /**
- * `true` solo si el flag está encendido. Se acepta tanto la variable pública
- * (la que ve el cliente) como la privada (útil para activarlo solo en el
- * servidor durante una revisión).
+ * `true` solo si `FEATURE_DK_COMMUNITY` está encendido. Se lee **exclusivamente**
+ * del servidor con el parser estricto de `lib/features.ts` (`true`/`false`);
+ * ya no se aceptan `NEXT_PUBLIC_*` ni el valor `"1"`.
  */
-export function communityFeatureEnabled(
-  env: Partial<NodeJS.ProcessEnv> = process.env,
-  features: { FEATURE_DK_COMMUNITY: boolean } = FEATURES,
-): boolean {
-  return (
-    features.FEATURE_DK_COMMUNITY ||
-    env.FEATURE_DK_COMMUNITY === "1" ||
-    env.NEXT_PUBLIC_FEATURE_DK_COMMUNITY === "1"
-  );
+export function communityFeatureEnabled(env: Partial<NodeJS.ProcessEnv> = process.env): boolean {
+  return featureEnabled("FEATURE_DK_COMMUNITY", env as Record<string, string | undefined>);
 }
 
 export interface CommunityGateDeps {
   featureEnabled?: () => boolean;
   getPrincipal?: () => Promise<{ id: string } | null>;
+  getSessionState?: () => Promise<CustomerSessionState>;
   hasEntitlement?: (customerId: string, key: EntitlementKey) => Promise<boolean>;
 }
 
@@ -67,8 +70,12 @@ export async function communityGate(deps: CommunityGateDeps = {}): Promise<Commu
   const getPrincipal = deps.getPrincipal ?? getCustomerPrincipal;
   const customer = await getPrincipal().catch(() => null);
   if (!customer?.id) {
-    const denial = COMMUNITY_DENIALS.SESSION_REQUIRED;
-    return { ok: false, ...denial, code: "SESSION_REQUIRED" };
+    // Distinguir «venció» de «no hay sesión» cambia la acción de la clienta:
+    // en el primer caso basta volver a entrar, en el segundo hay que registrarse.
+    const getSessionState = deps.getSessionState ?? getCustomerSessionState;
+    const state = await getSessionState().catch((): CustomerSessionState => ({ status: "none" }));
+    const code: CommunityDenialCode = state.status === "expired" ? "SESSION_EXPIRED" : "SESSION_REQUIRED";
+    return { ok: false, ...COMMUNITY_DENIALS[code], code };
   }
 
   const hasEntitlement = deps.hasEntitlement ?? canAccess;

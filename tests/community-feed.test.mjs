@@ -64,35 +64,51 @@ test("la página nunca pasa del tope y cae al tamaño por defecto", () => {
 
 /* ------------------------------- where ----------------------------------- */
 
-test("el where del feed excluye bloqueos en ambas direcciones y abre los grupos propios", () => {
+test("el where del feed excluye bloqueos y compone estado + visibilidad", () => {
   const where = buildPostWhere({ viewerId: "c1", blockedIds: ["c9"], memberGroupIds: ["g1"] });
 
-  assert.equal(where.status, "PUBLISHED");
+  // Ya no hay `status` en la raíz: el estado entra en cada rama del OR para que
+  // la autora siga viendo lo suyo en revisión u oculto.
+  assert.equal(where.status, undefined);
   assert.deepEqual(where.authorId, { notIn: ["c9"] });
   assert.deepEqual(where.OR, [
-    { visibility: "COMMUNITY" },
-    { visibility: "GROUP", groupId: { in: ["g1"] } },
-    { visibility: "GROUP", authorId: "c1" },
+    { status: "PUBLISHED", visibility: "COMMUNITY" },
+    { status: "PUBLISHED", visibility: "GROUP", groupId: { in: ["g1"] } },
+    { status: "PUBLISHED", visibility: "GROUP", authorId: "c1" },
+    { status: "PENDING", authorId: "c1" },
+    { status: "HIDDEN", authorId: "c1" },
   ]);
 });
 
 test("sin bloqueos no se añade filtro de autora y sin grupos el `in` va vacío", () => {
   const where = buildPostWhere({ viewerId: "c1", blockedIds: [], memberGroupIds: [] });
   assert.equal(where.authorId, undefined);
-  assert.deepEqual(where.OR[1], { visibility: "GROUP", groupId: { in: [] } });
+  assert.deepEqual(where.OR[1], { status: "PUBLISHED", visibility: "GROUP", groupId: { in: [] } });
 });
 
-test("el where de un grupo se limita a ese grupo", () => {
+test("el where de un grupo se limita a ese grupo y a lo visible", () => {
   const where = buildPostWhere({ viewerId: "c1", blockedIds: [], memberGroupIds: [], groupId: "g1" });
-  assert.deepEqual(where, { status: "PUBLISHED", groupId: "g1", visibility: "GROUP" });
+  assert.deepEqual(where, {
+    groupId: "g1",
+    visibility: "GROUP",
+    OR: [{ status: "PUBLISHED" }, { status: { in: ["PENDING", "HIDDEN"] }, authorId: "c1" }],
+  });
 });
 
 /* --------------------------- visibilidad --------------------------------- */
 
 const context = (overrides = {}) => ({ viewerId: "c1", blockedIds: [], memberGroupIds: [], ...overrides });
 
-test("lo retirado no se ve nunca; lo oculto solo lo ve su autora", () => {
+test("lo retirado no se ve nunca; lo oculto y lo pendiente solo lo ve su autora", () => {
   assert.equal(postViewDenial({ authorId: "c2", status: "REMOVED", visibility: "COMMUNITY", groupId: null }, context()), "REMOVED");
+  assert.equal(
+    postViewDenial({ authorId: "c2", status: "PENDING", visibility: "COMMUNITY", groupId: null }, context()),
+    "PENDING",
+  );
+  assert.equal(
+    postViewDenial({ authorId: "c1", status: "PENDING", visibility: "COMMUNITY", groupId: null }, context()),
+    null,
+  );
   assert.equal(postViewDenial({ authorId: "c2", status: "HIDDEN", visibility: "COMMUNITY", groupId: null }, context()), "HIDDEN");
   assert.equal(
     postViewDenial({ authorId: "c1", status: "HIDDEN", visibility: "COMMUNITY", groupId: null }, context()),

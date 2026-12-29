@@ -113,6 +113,7 @@ model Customer {
   communityBlocksReceived  UserBlock[]              @relation("UserBlockBlocked")
   communityNotificationsReceived CommunityNotification[] @relation("CommunityNotificationRecipient")
   communityNotificationsActed    CommunityNotification[] @relation("CommunityNotificationActor")
+  communityModeration      CommunityModerator?
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 }
@@ -166,6 +167,10 @@ model MemberProfile {
   avatarUrl               String?
   interests               String[]                @default([])
   visibility              MemberProfileVisibility @default(MEMBERS)
+  // Opt-in independiente para correos de actividad de la comunidad (§4).
+  // Apagado por defecto: los avisos de moderación son transaccionales y no
+  // dependen de este campo.
+  emailActivityOptIn      Boolean                 @default(false)
   // Se marca al guardar el formulario por primera vez (fin del onboarding).
   onboardingCompletedAt   DateTime?
   createdAt               DateTime                @default(now())
@@ -221,12 +226,27 @@ enum PostVisibility {
   GROUP
 }
 
-// Estado editorial del contenido. `HIDDEN` lo pone la moderación automática
-// (3 reportes abiertos distintos) y `REMOVED` la autora o moderación.
+// Estado editorial del contenido (Apéndice §13):
+// - `PUBLISHED`: visible en el feed.
+// - `PENDING`: el filtro previo detectó una señal (spam, enlaces, insultos,
+//   frecuencia, duplicado). Solo lo ve su autora hasta que una moderadora lo
+//   resuelva; el filtro NUNCA borra.
+// - `HIDDEN`: oculto por moderación (amenaza, datos personales expuestos o
+//   riesgo alto se ocultan de inmediato; el resto, al resolver el reporte).
+// - `REMOVED`: retirado por su autora o por moderación.
 enum ContentStatus {
   PUBLISHED
+  PENDING
   HIDDEN
   REMOVED
+}
+
+// Apelación del contenido: una por decisión, dentro de 15 días (§13).
+enum AppealStatus {
+  NONE
+  REQUESTED
+  UPHELD
+  OVERTURNED
 }
 
 enum PostMediaType {
@@ -269,6 +289,10 @@ enum CommunityNotificationType {
   MODERATION
 }
 
+// NOTA DE NOMBRES (§3 y §9): `CommunityGroup` es un GRUPO DE FEED (un tablero
+// con publicaciones dentro de la comunidad). Los «Círculos» de la Fase 3 son
+// otra entidad —sesiones programadas, aforo, zona horaria, recordatorios— y
+// vivirán en un modelo `Circle` aparte. No reutilizar este modelo para eso.
 model CommunityGroup {
   id          String                   @id @default(cuid())
   // Identificador legible para la URL: /mi-cuenta/comunidad/grupos/[slug].
@@ -315,6 +339,11 @@ model Post {
   // Contadores denormalizados: el feed se pinta sin agregados por post.
   commentCount  Int          @default(0)
   reactionCount Int          @default(0)
+  // Moderación (§13): motivo, quién decidió, cuándo y estado de apelación.
+  moderationReason String?
+  moderatedBy      String?
+  moderatedAt      DateTime?
+  appealStatus     AppealStatus @default(NONE)
   media      PostMedia[]
   comments   Comment[]
   reactions  Reaction[]
@@ -347,6 +376,10 @@ model Comment {
   author    Customer      @relation(fields: [authorId], references: [id], onDelete: Cascade)
   body      String
   status    ContentStatus @default(PUBLISHED)
+  moderationReason String?
+  moderatedBy      String?
+  moderatedAt      DateTime?
+  appealStatus     AppealStatus @default(NONE)
   parentId  String?
   parent    Comment?      @relation("CommentThread", fields: [parentId], references: [id], onDelete: Cascade)
   replies   Comment[]     @relation("CommentThread")
@@ -393,6 +426,10 @@ model ContentReport {
   reason     ContentReportReason
   details    String                  @default("")
   status     ContentReportStatus     @default(OPEN)
+  // Decisión de moderación (§13): quién resolvió, cuándo y con qué motivo.
+  resolvedBy     String?
+  resolvedAt     DateTime?
+  resolutionNote String?
   createdAt  DateTime                @default(now())
 
   // Un reporte por persona y objetivo: reportar dos veces no infla el conteo.
@@ -426,9 +463,13 @@ model CommunityNotification {
   groupId    String?
   body       String                    @default("")
   readAt     DateTime?
+  // Se marca al entrar en el resumen por correo (§4: actividad social
+  // agrupada por hora). `null` = todavía no se ha enviado.
+  emailedAt  DateTime?
   createdAt  DateTime                  @default(now())
 
   @@index([customerId, readAt, createdAt])
+  @@index([customerId, emailedAt])
 }
 
 model Product {
@@ -545,4 +586,84 @@ model ProductView {
   product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@index([productId, viewedAt])
+}
+
+// ─── Fase 2 · Operación de la comunidad (Apéndice §3 y §4) ─────────────────
+
+enum WaitlistStatus {
+  PENDING
+  INVITED
+  REJECTED
+  ARCHIVED
+}
+
+// Invitación de un solo uso ligada a un correo (§3). Se guarda SOLO el hash
+// del token: el valor en claro se muestra una vez al crearla y no se puede
+// recuperar después. Vence a los 7 días.
+model CommunityInvite {
+  id        String    @id @default(cuid())
+  email     String
+  tokenHash String    @unique
+  createdBy String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([email])
+  @@index([expiresAt])
+}
+
+// Lista de espera para solicitudes que llegan sin invitación (§3).
+model CommunityWaitlist {
+  id        String         @id @default(cuid())
+  email     String         @unique
+  note      String         @default("")
+  status    WaitlistStatus @default(PENDING)
+  invitedAt DateTime?
+  createdAt DateTime       @default(now())
+
+  @@index([status, createdAt])
+}
+
+// Permiso de moderación acotado (§3): no da acceso al dashboard general.
+model CommunityModerator {
+  id         String    @id @default(cuid())
+  customerId String    @unique
+  customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  grantedBy  String
+  grantedAt  DateTime  @default(now())
+  revokedAt  DateTime?
+  reason     String    @default("")
+
+  @@index([revokedAt])
+}
+
+// Buzón de salida de correo (§4). Se escribe ANTES de enviar: la clave de
+// idempotencia evita duplicados en reintentos y el estado final queda
+// registrado para poder reintentar con backoff.
+enum EmailOutboxStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
+model EmailOutbox {
+  id          String            @id @default(cuid())
+  to          String
+  subject     String
+  template    String
+  payload     Json              @default("{}")
+  category    String            @default("community")
+  idempotencyKey String         @unique
+  scheduledFor DateTime         @default(now())
+  status      EmailOutboxStatus @default(PENDING)
+  attempts    Int               @default(0)
+  lastError   String?
+  providerMessageId String?
+  createdAt   DateTime          @default(now())
+  sentAt      DateTime?
+
+  @@index([status, scheduledFor])
+  @@index([category, createdAt])
 }

@@ -35,6 +35,9 @@ export const memberProfileSchema = z.object({
     .default([])
     .transform((interests) => [...new Set(interests)]),
   visibility: z.enum(MEMBER_PROFILE_VISIBILITIES).default("MEMBERS"),
+  // Opt-in de correos de actividad de la comunidad (Apéndice §4). Apagado por
+  // defecto; los avisos de moderación no dependen de este campo.
+  emailActivityOptIn: z.boolean().default(false),
 });
 
 export type MemberProfileValues = z.infer<typeof memberProfileSchema>;
@@ -51,6 +54,7 @@ export interface MemberProfileDto {
   avatarUrl: string | null;
   interests: string[];
   visibility: MemberProfileVisibility;
+  emailActivityOptIn: boolean;
   onboardingCompletedAt: string | null;
   createdAt: string;
   updatedAt: string;

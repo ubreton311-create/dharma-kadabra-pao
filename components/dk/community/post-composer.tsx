@@ -5,12 +5,16 @@
  * los que ya participa). Valida en cliente los mismos topes que la API
  * (`POST_MAX_LENGTH`) para no gastar una petición inútil; el servidor vuelve a
  * validar con zod.
+ *
+ * Las imágenes **se suben primero** (`POST /api/community/media`): el servidor
+ * valida tipo/tamaño/contenido y devuelve la URL definitiva, que es la que se
+ * adjunta a la publicación. El cliente no escribe URLs a mano.
  */
 "use client";
 
 import { useState } from "react";
 import { communityApi } from "@/lib/api-client";
-import { POST_MAX_LENGTH } from "@/lib/community/posts";
+import { POST_MAX_LENGTH, POST_MAX_MEDIA } from "@/lib/community/posts";
 import type { CommunityGroupDto, CommunityPostDto } from "@/lib/community/types";
 import { DkButton } from "@/components/dk/ui";
 
@@ -28,10 +32,37 @@ export function PostComposer({
   const [body, setBody] = useState("");
   const [groupId, setGroupId] = useState(fixedGroupId ?? "");
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [media, setMedia] = useState<Array<{ url: string; alt: string; type: "IMAGE" }>>([]);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const remaining = POST_MAX_LENGTH - body.length;
+
+  async function attach(files: FileList | null) {
+    if (!files || files.length === 0 || uploading) return;
+    const room = POST_MAX_MEDIA - media.length;
+    if (room <= 0) {
+      setError(`Puedes adjuntar hasta ${POST_MAX_MEDIA} imágenes por publicación.`);
+      return;
+    }
+
+    setUploading(true);
+    setError(null);
+    const selected = Array.from(files).slice(0, room);
+    for (const file of selected) {
+      const result = await communityApi.uploadMedia(file);
+      if (!result.ok) {
+        setError(result.error.error);
+        break;
+      }
+      setMedia((current) => [
+        ...current,
+        { url: result.data.media.url, alt: result.data.media.alt, type: "IMAGE" },
+      ]);
+    }
+    setUploading(false);
+  }
 
   async function submit() {
     const text = body.trim();
@@ -45,6 +76,7 @@ export function PostComposer({
       body: text,
       visibility: groupId ? "GROUP" : "COMMUNITY",
       groupId: groupId || null,
+      media: media.map((item) => ({ type: item.type, url: item.url, alt: item.alt })),
     });
     setBusy(false);
 
@@ -53,7 +85,14 @@ export function PostComposer({
       return;
     }
     setBody("");
-    setFeedback(groupId ? "Publicado en el grupo." : "Publicado en la comunidad.");
+    setMedia([]);
+    setFeedback(
+      result.data.post.pending
+        ? "Tu publicación quedó en revisión: solo tú la ves mientras la revisamos."
+        : groupId
+          ? "Publicado en el grupo."
+          : "Publicado en la comunidad.",
+    );
     onPublished(result.data.post);
   }
 
@@ -93,15 +132,48 @@ export function PostComposer({
               </select>
             </label>
           ) : null}
+          <label className="cursor-pointer rounded-full border border-dk-linea bg-white/70 px-3 py-2 text-[10px] font-semibold uppercase tracking-[.12em] text-dk-humo transition hover:border-dk-oro hover:text-dk-oro-tinta">
+            {uploading ? "Subiendo…" : media.length > 0 ? `Imágenes (${media.length})` : "Adjuntar imagen"}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              className="sr-only"
+              disabled={uploading || busy || media.length >= POST_MAX_MEDIA}
+              onChange={(event) => {
+                void attach(event.target.files);
+                event.target.value = "";
+              }}
+            />
+          </label>
           <span className={`text-[11px] ${remaining < 120 ? "text-dk-oro-tinta" : "text-dk-humo/70"}`}>
             {remaining} caracteres
           </span>
         </div>
 
-        <DkButton variant="gold" onClick={submit} disabled={busy || body.trim().length === 0}>
+        <DkButton variant="gold" onClick={submit} disabled={busy || uploading || body.trim().length === 0}>
           {busy ? "Publicando…" : "Publicar"}
         </DkButton>
       </div>
+
+      {media.length > 0 ? (
+        <ul className="mt-3 flex flex-wrap gap-2">
+          {media.map((item) => (
+            <li key={item.url} className="relative overflow-hidden rounded-xl border border-dk-linea">
+              {/* eslint-disable-next-line @next/next/no-img-element -- vista previa de una imagen recién subida */}
+              <img src={item.url} alt={item.alt || "Imagen adjunta"} className="h-20 w-20 object-cover" />
+              <button
+                type="button"
+                onClick={() => setMedia((current) => current.filter((candidate) => candidate.url !== item.url))}
+                className="absolute right-1 top-1 rounded-full bg-white/90 px-1.5 text-[11px] font-semibold text-dk-cafe"
+                aria-label="Quitar imagen"
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
       {error ? (
         <p role="alert" className="mt-3 text-[13px] text-[#8a2f22]">

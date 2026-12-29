@@ -29,6 +29,15 @@ function matchValue(value, condition) {
     if ("in" in condition) return condition.in.includes(value);
     if ("notIn" in condition) return !condition.notIn.includes(value);
     if ("not" in condition) return !matchValue(value, condition.not);
+    if ("gte" in condition || "lte" in condition || "gt" in condition || "lt" in condition) {
+      const stamp = (input) => (input instanceof Date ? input.getTime() : input);
+      const left = stamp(value);
+      if ("gte" in condition && !(left >= stamp(condition.gte))) return false;
+      if ("lte" in condition && !(left <= stamp(condition.lte))) return false;
+      if ("gt" in condition && !(left > stamp(condition.gt))) return false;
+      if ("lt" in condition && !(left < stamp(condition.lt))) return false;
+      return true;
+    }
     fail(`condición no soportada: ${JSON.stringify(condition)}`);
   }
 
@@ -111,12 +120,32 @@ export function createCommunityDb(seed = {}) {
     media: [],
     ...post,
   }));
-  const comments = seed.comments ?? [];
+  const comments = (seed.comments ?? []).map((comment) => ({
+    status: "PUBLISHED",
+    moderationReason: null,
+    parentId: null,
+    createdAt: seed.now ?? new Date("2027-01-01T10:00:00Z"),
+    ...comment,
+  }));
   const reactions = seed.reactions ?? [];
   const saved = seed.saved ?? [];
   const reports = seed.reports ?? [];
   const blocks = seed.blocks ?? [];
-  const notifications = seed.notifications ?? [];
+  const notifications = (seed.notifications ?? []).map((notification) => ({
+    emailedAt: null,
+    readAt: null,
+    body: "",
+    postId: null,
+    groupId: null,
+    actorId: null,
+    createdAt: seed.now ?? new Date("2027-01-01T10:00:00Z"),
+    ...notification,
+  }));
+  const invites = seed.invites ?? [];
+  const waitlist = seed.waitlist ?? [];
+  const moderators = seed.moderators ?? [];
+  const outbox = seed.outbox ?? [];
+  const profiles = seed.profiles ?? [];
 
   const profileOf = (customerId) => customers.find((row) => row.id === customerId)?.memberProfile ?? null;
   const authorOf = (customerId) => {
@@ -147,7 +176,23 @@ export function createCommunityDb(seed = {}) {
   }
 
   const db = {
-    __tables: { customers, groups, memberships, posts, comments, reactions, saved, reports, blocks, notifications },
+    __tables: {
+      customers,
+      groups,
+      memberships,
+      posts,
+      comments,
+      reactions,
+      saved,
+      reports,
+      blocks,
+      notifications,
+      invites,
+      waitlist,
+      moderators,
+      outbox,
+      profiles,
+    },
 
     post: {
       async findMany({ where, include, orderBy, take, cursor, skip } = {}) {
@@ -168,6 +213,9 @@ export function createCommunityDb(seed = {}) {
       async findFirst({ where, include } = {}) {
         const row = posts.find((post) => matchWhere(post, where)) ?? null;
         return row ? hydratePost(row, include, include?.reactions?.where?.customerId) : null;
+      },
+      async count({ where } = {}) {
+        return comments.filter((comment) => matchWhere(comment, where)).length;
       },
       async create({ data, include } = {}) {
         const { media, ...rest } = data;
@@ -194,6 +242,9 @@ export function createCommunityDb(seed = {}) {
         if (!post) fail(`post.update sin fila: ${where.id}`);
         applyData(post, data);
         return hydratePost(post, include, include?.reactions?.where?.customerId);
+      },
+      async count({ where } = {}) {
+        return posts.filter((post) => matchWhere(post, where)).length;
       },
     },
 
@@ -382,6 +433,11 @@ export function createCommunityDb(seed = {}) {
       async count({ where } = {}) {
         return reports.filter((row) => matchWhere(row, where)).length;
       },
+      async updateMany({ where, data } = {}) {
+        const rows = reports.filter((row) => matchWhere(row, where));
+        rows.forEach((row) => applyData(row, data));
+        return { count: rows.length };
+      },
       async create({ data } = {}) {
         const row = {
           id: nextId("report"),
@@ -424,7 +480,9 @@ export function createCommunityDb(seed = {}) {
     customer: {
       async findUnique({ where } = {}) {
         const row = customers.find((customer) => customer.id === where?.id) ?? null;
-        return row ? { id: row.id, name: row.name, memberProfile: row.memberProfile ?? null } : null;
+        // Se devuelve la fila completa (email incluido): los avisos por correo
+        // dependen de ella, y un doble que recorta campos mentiría.
+        return row ? { ...row, memberProfile: row.memberProfile ?? null } : null;
       },
     },
 
@@ -453,6 +511,172 @@ export function createCommunityDb(seed = {}) {
         const rows = notifications.filter((row) => matchWhere(row, where));
         rows.forEach((row) => applyData(row, data));
         return { count: rows.length };
+      },
+    },
+
+    memberProfile: {
+      async findUnique({ where } = {}) {
+        if (where?.customerId) return profiles.find((row) => row.customerId === where.customerId) ?? null;
+        if (where?.id) return profiles.find((row) => row.id === where.id) ?? null;
+        return null;
+      },
+      async findMany({ where } = {}) {
+        return profiles.filter((row) => matchWhere(row, where));
+      },
+    },
+
+    /* Operación de la comunidad (§3). */
+    communityInvite: {
+      async findUnique({ where } = {}) {
+        if (where?.tokenHash) return invites.find((row) => row.tokenHash === where.tokenHash) ?? null;
+        if (where?.id) return invites.find((row) => row.id === where.id) ?? null;
+        return null;
+      },
+      async findMany({ where, orderBy, take } = {}) {
+        let rows = sortRows(invites.filter((row) => matchWhere(row, where)), orderBy ?? { createdAt: "desc" });
+        if (take) rows = rows.slice(0, take);
+        return rows;
+      },
+      async create({ data } = {}) {
+        if (invites.some((row) => row.tokenHash === data.tokenHash)) {
+          const error = new Error("Unique constraint failed on tokenHash");
+          error.code = "P2002";
+          throw error;
+        }
+        const row = {
+          id: nextId("invite"),
+          usedAt: null,
+          createdAt: seed.now ?? new Date("2027-01-01T10:00:00Z"),
+          ...data,
+        };
+        invites.push(row);
+        return row;
+      },
+      async update({ where, data } = {}) {
+        const row = invites.find((candidate) => candidate.tokenHash === where.tokenHash);
+        if (!row) fail("communityInvite.update sin fila");
+        applyData(row, data);
+        return row;
+      },
+    },
+
+    communityWaitlist: {
+      async findUnique({ where } = {}) {
+        if (where?.email) return waitlist.find((row) => row.email === where.email) ?? null;
+        return null;
+      },
+      async findMany({ where, orderBy, take } = {}) {
+        let rows = sortRows(waitlist.filter((row) => matchWhere(row, where)), orderBy ?? { createdAt: "asc" });
+        if (take) rows = rows.slice(0, take);
+        return rows;
+      },
+      async count({ where } = {}) {
+        return waitlist.filter((row) => matchWhere(row, where)).length;
+      },
+      async create({ data } = {}) {
+        if (waitlist.some((row) => row.email === data.email)) {
+          const error = new Error("Unique constraint failed on email");
+          error.code = "P2002";
+          throw error;
+        }
+        const row = {
+          id: nextId("waitlist"),
+          note: "",
+          status: "PENDING",
+          invitedAt: null,
+          createdAt: seed.now ?? new Date("2027-01-01T10:00:00Z"),
+          ...data,
+        };
+        waitlist.push(row);
+        return row;
+      },
+      async update({ where, data } = {}) {
+        const row = waitlist.find((candidate) => candidate.email === where.email);
+        if (!row) fail("communityWaitlist.update sin fila");
+        applyData(row, data);
+        return row;
+      },
+    },
+
+    communityModerator: {
+      async findUnique({ where } = {}) {
+        if (where?.customerId) return moderators.find((row) => row.customerId === where.customerId) ?? null;
+        return null;
+      },
+      async findMany({ where, orderBy, include } = {}) {
+        const rows = sortRows(moderators.filter((row) => matchWhere(row, where)), orderBy ?? { grantedAt: "desc" });
+        return include?.customer
+          ? rows.map((row) => ({ ...row, customer: { name: authorOf(row.customerId).name } }))
+          : rows;
+      },
+      async create({ data } = {}) {
+        if (moderators.some((row) => row.customerId === data.customerId)) {
+          const error = new Error("Unique constraint failed on customerId");
+          error.code = "P2002";
+          throw error;
+        }
+        const row = {
+          id: nextId("moderator"),
+          grantedAt: seed.now ?? new Date("2027-01-01T10:00:00Z"),
+          revokedAt: null,
+          reason: "",
+          ...data,
+        };
+        moderators.push(row);
+        return row;
+      },
+      async update({ where, data } = {}) {
+        const row = moderators.find((candidate) => candidate.customerId === where.customerId);
+        if (!row) fail("communityModerator.update sin fila");
+        applyData(row, data);
+        return row;
+      },
+    },
+
+    /* Buzón de salida (§4). */
+    emailOutbox: {
+      async findUnique({ where } = {}) {
+        if (where?.idempotencyKey) {
+          return outbox.find((row) => row.idempotencyKey === where.idempotencyKey) ?? null;
+        }
+        if (where?.id) return outbox.find((row) => row.id === where.id) ?? null;
+        return null;
+      },
+      async findMany({ where, orderBy, take } = {}) {
+        let rows = sortRows(outbox.filter((row) => matchWhere(row, where)), orderBy ?? { scheduledFor: "asc" });
+        if (take) rows = rows.slice(0, take);
+        return rows;
+      },
+      async count({ where } = {}) {
+        return outbox.filter((row) => matchWhere(row, where)).length;
+      },
+      async create({ data } = {}) {
+        if (outbox.some((row) => row.idempotencyKey === data.idempotencyKey)) {
+          const error = new Error("Unique constraint failed on idempotencyKey");
+          error.code = "P2002";
+          throw error;
+        }
+        const row = {
+          id: nextId("email"),
+          category: "community",
+          status: "PENDING",
+          attempts: 0,
+          lastError: null,
+          providerMessageId: null,
+          scheduledFor: seed.now ?? new Date("2027-01-01T10:00:00Z"),
+          createdAt: seed.now ?? new Date("2027-01-01T10:00:00Z"),
+          sentAt: null,
+          payload: {},
+          ...data,
+        };
+        outbox.push(row);
+        return row;
+      },
+      async update({ where, data } = {}) {
+        const row = outbox.find((candidate) => candidate.id === where.id);
+        if (!row) fail("emailOutbox.update sin fila");
+        applyData(row, data);
+        return row;
       },
     },
 

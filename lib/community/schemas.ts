@@ -76,6 +76,58 @@ export const groupSchema = z.object({
   coverUrl: z.string().trim().url().max(2048).nullable().optional(),
 });
 
+/** Decisión de moderación (panel): exige motivo escrito. */
+export const moderationDecisionSchema = z.object({
+  targetType: z.enum(["POST", "COMMENT"]),
+  targetId: z.string().trim().min(1, "Falta el contenido."),
+  decision: z.enum(["PUBLISHED", "PENDING", "HIDDEN", "REMOVED"]),
+  reason: z
+    .string()
+    .trim()
+    .min(3, "Explica el motivo de la decisión.")
+    .max(400, "El motivo no puede pasar de 400 caracteres."),
+  resolutionNote: z.string().trim().max(400).optional(),
+});
+
+/** Resolución de una apelación. */
+export const appealResolutionSchema = z.object({
+  targetType: z.enum(["POST", "COMMENT"]),
+  targetId: z.string().trim().min(1, "Falta el contenido."),
+  outcome: z.enum(["UPHELD", "OVERTURNED"]),
+  reason: z.string().trim().min(3, "Explica la resolución.").max(400),
+});
+
+/** Apelación de la autora. */
+export const appealSchema = z.object({
+  message: z.string().trim().max(600).optional(),
+});
+
+/** Invitación de un solo uso. */
+export const inviteSchema = z.object({
+  email: z.string().trim().toLowerCase().email("Escribe un correo válido."),
+});
+
+export const inviteRedeemSchema = z.object({
+  token: z.string().trim().min(10, "Falta el código de la invitación."),
+});
+
+/** Lista de espera: solo correo y una nota breve. */
+export const waitlistSchema = z.object({
+  email: z.string().trim().toLowerCase().email("Escribe un correo válido."),
+  note: z.string().trim().max(240).default(""),
+});
+
+export const waitlistPatchSchema = z.object({
+  email: z.string().trim().toLowerCase().email(),
+  status: z.enum(["PENDING", "INVITED", "REJECTED", "ARCHIVED"]).default("INVITED"),
+});
+
+/** Permiso de moderación acotado. */
+export const moderatorGrantSchema = z.object({
+  customerId: z.string().trim().min(1, "Falta la persona."),
+  reason: z.string().trim().max(240).default(""),
+});
+
 export const notificationsPatchSchema = z.object({
   ids: z.array(z.string().trim().min(1)).max(50).optional(),
 });

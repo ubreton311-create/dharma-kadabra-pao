@@ -15,10 +15,16 @@ registerHooks({
   },
 });
 
-const { blockMember, listBlockedMembers, reportContent, unblockMember } = await import(
-  "../lib/community/moderation.ts"
-);
-const { REPORT_AUTO_HIDE_THRESHOLD } = await import("../lib/community/types.ts");
+const {
+  appealContent,
+  blockMember,
+  decideContent,
+  listBlockedMembers,
+  listModerationQueue,
+  reportContent,
+  resolveAppeal,
+  unblockMember,
+} = await import("../lib/community/moderation.ts");
 
 const now = new Date("2027-03-01T12:00:00Z");
 
@@ -105,7 +111,7 @@ test("un reporte repetido no infla el conteo", async () => {
   assert.equal(db.__tables.reports.length, 1);
 });
 
-test(`al llegar a ${REPORT_AUTO_HIDE_THRESHOLD} reportes de personas distintas el contenido se oculta y se avisa`, async () => {
+test("tres reportes de personas distintas ya NO ocultan el contenido: decide una persona", async () => {
   const db = world();
 
   for (const reporter of ["c1", "c3", "c4"]) {
@@ -114,44 +120,140 @@ test(`al llegar a ${REPORT_AUTO_HIDE_THRESHOLD} reportes de personas distintas e
       db,
     );
     assert.equal(result.ok, true);
+    assert.equal(result.data.hidden, false, "reportar nunca oculta por sí solo");
   }
 
   const post = db.__tables.posts.find((row) => row.id === "p1");
-  assert.equal(post.status, "HIDDEN");
+  assert.equal(post.status, "PUBLISHED", "el contador de reportes no cambia la visibilidad");
   assert.equal(db.__tables.reports.length, 3);
-
-  const notices = db.__tables.notifications;
-  assert.equal(notices.length, 1, "solo se avisa una vez, al ocultarse");
-  assert.equal(notices[0].customerId, "c2");
-  assert.equal(notices[0].type, "MODERATION");
-
-  // Un cuarto reporte ya no vuelve a ocultar ni a avisar.
-  const extra = await reportContent({ reporterId: "c1", targetType: "POST", targetId: "p2", reason: "OTHER" }, db);
-  assert.equal(extra.status, 404, "p2 no existe en este mundo");
+  assert.equal(db.__tables.notifications.length, 0, "sin decisión humana no hay aviso de moderación");
 });
 
-test("por debajo del umbral el contenido sigue publicado", async () => {
+test("la decisión humana registra quién, cuándo, motivo y cierra los reportes", async () => {
   const db = world();
   await reportContent({ reporterId: "c1", targetType: "POST", targetId: "p1", reason: "SPAM" }, db);
   await reportContent({ reporterId: "c3", targetType: "POST", targetId: "p1", reason: "SPAM" }, db);
 
-  assert.equal(db.__tables.posts.find((row) => row.id === "p1").status, "PUBLISHED");
-  assert.equal(db.__tables.notifications.length, 0);
+  const decided = await decideContent(
+    {
+      targetType: "POST",
+      targetId: "p1",
+      decision: "HIDDEN",
+      reason: "Datos personales de un tercero",
+      decidedBy: "mod-1",
+    },
+    db,
+  );
+  assert.equal(decided.ok, true);
+  assert.equal(decided.data.status, "HIDDEN");
+
+  const post = db.__tables.posts.find((row) => row.id === "p1");
+  assert.equal(post.status, "HIDDEN");
+  assert.equal(post.moderationReason, "Datos personales de un tercero");
+  assert.equal(post.moderatedBy, "mod-1");
+  assert.ok(post.moderatedAt instanceof Date);
+
+  assert.equal(db.__tables.reports.every((report) => report.status === "RESOLVED"), true);
+  assert.equal(db.__tables.reports[0].resolvedBy, "mod-1");
 });
 
-test("los comentarios también se ocultan, pero reportar a una persona no la esconde", async () => {
+test("una decisión sin motivo se rechaza: moderar exige explicar por qué", async () => {
+  const db = world();
+  const result = await decideContent(
+    { targetType: "POST", targetId: "p1", decision: "HIDDEN", reason: "   ", decidedBy: "mod-1" },
+    db,
+  );
+  assert.equal(result.ok, false);
+  assert.equal(result.code, "REASON_REQUIRED");
+  assert.equal(db.__tables.posts.find((row) => row.id === "p1").status, "PUBLISHED");
+});
+
+test("solo la autora apela, solo dentro del plazo y una sola vez", async () => {
+  const db = world();
+  await decideContent(
+    { targetType: "POST", targetId: "p1", decision: "PENDING", reason: "Revisar enlaces", decidedBy: "mod-1" },
+    db,
+  );
+
+  const stranger = await appealContent({ targetType: "POST", targetId: "p1", customerId: "c1" }, db);
+  assert.equal(stranger.ok, false);
+  assert.equal(stranger.code, "FORBIDDEN");
+
+  const appeal = await appealContent(
+    { targetType: "POST", targetId: "p1", customerId: "c2", message: "Era el enlace de mi clase" },
+    db,
+  );
+  assert.equal(appeal.ok, true);
+  assert.equal(appeal.data.appealStatus, "REQUESTED");
+  assert.equal(db.__tables.posts.find((row) => row.id === "p1").appealStatus, "REQUESTED");
+
+  const again = await appealContent({ targetType: "POST", targetId: "p1", customerId: "c2" }, db);
+  assert.equal(again.ok, false);
+  assert.equal(again.code, "APPEAL_PENDING");
+});
+
+test("una apelación vencida (más de 15 días) no se acepta", async () => {
+  const db = world();
+  db.__tables.posts.find((row) => row.id === "p1").moderatedAt = new Date(Date.now() - 40 * 86_400_000);
+  db.__tables.posts.find((row) => row.id === "p1").status = "HIDDEN";
+
+  const late = await appealContent({ targetType: "POST", targetId: "p1", customerId: "c2" }, db);
+  assert.equal(late.ok, false);
+  assert.equal(late.code, "APPEAL_WINDOW_CLOSED");
+});
+
+test("una apelación estimada devuelve el contenido a PUBLISHED", async () => {
+  const db = world();
+  await decideContent(
+    { targetType: "POST", targetId: "p1", decision: "HIDDEN", reason: "Spam", decidedBy: "mod-1" },
+    db,
+  );
+  await appealContent({ targetType: "POST", targetId: "p1", customerId: "c2" }, db);
+
+  const resolved = await resolveAppeal(
+    { targetType: "POST", targetId: "p1", outcome: "OVERTURNED", decidedBy: "mod-2", reason: "No era spam" },
+    db,
+  );
+  assert.equal(resolved.ok, true);
+  assert.equal(resolved.data.status, "PUBLISHED");
+  const post = db.__tables.posts.find((row) => row.id === "p1");
+  assert.equal(post.status, "PUBLISHED");
+  assert.equal(post.appealStatus, "OVERTURNED");
+});
+
+test("la cola de moderación reúne pendientes, ocultos y apelaciones", async () => {
+  const db = world();
+  await decideContent(
+    { targetType: "POST", targetId: "p1", decision: "PENDING", reason: "Enlaces repetidos", decidedBy: "auto" },
+    db,
+  );
+  await decideContent(
+    { targetType: "COMMENT", targetId: "cm1", decision: "HIDDEN", reason: "Insulto", decidedBy: "mod-1" },
+    db,
+  );
+
+  const queue = await listModerationQueue({ limit: 10 }, db);
+  assert.equal(queue.length, 2);
+  const post = queue.find((item) => item.targetType === "POST");
+  assert.equal(post.status, "PENDING");
+  assert.equal(post.moderationReason, "Enlaces repetidos");
+  assert.equal(queue.find((item) => item.targetType === "COMMENT").status, "HIDDEN");
+});
+
+test("los comentarios se reportan igual y reportar a una persona no la esconde", async () => {
   const db = world();
 
   for (const reporter of ["c1", "c3", "c4"]) {
     await reportContent({ reporterId: reporter, targetType: "COMMENT", targetId: "cm1", reason: "INAPPROPRIATE" }, db);
   }
-  assert.equal(db.__tables.comments.find((row) => row.id === "cm1").status, "HIDDEN");
+  assert.equal(db.__tables.comments.find((row) => row.id === "cm1").status, "PUBLISHED");
+  assert.equal(db.__tables.reports.length, 3);
 
   const memberReport = await reportContent(
     { reporterId: "c1", targetType: "MEMBER", targetId: "c2", reason: "HARASSMENT" },
     db,
   );
   assert.equal(memberReport.ok, true);
-  assert.equal(memberReport.data.hidden, true);
+  assert.equal(memberReport.data.hidden, false);
   assert.equal(db.__tables.customers.find((row) => row.id === "c2").status, undefined);
 });

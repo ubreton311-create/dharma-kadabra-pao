@@ -17,7 +17,7 @@ import { getCustomerPrincipal } from "../../../../lib/rbac";
  */
 export const dynamic = "force-dynamic";
 
-function toDto(row: {
+interface ProfileRow {
   id: string;
   customerId: string;
   displayName: string;
@@ -25,10 +25,23 @@ function toDto(row: {
   avatarUrl: string | null;
   interests: string[];
   visibility: MemberProfileDto["visibility"];
+  emailActivityOptIn?: boolean | null;
   onboardingCompletedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
-}): MemberProfileDto {
+}
+
+/**
+ * El cliente generado de Prisma se regenera con `npx prisma generate` en cada
+ * despliegue; hasta entonces su tipo no conoce `emailActivityOptIn` aunque la
+ * columna ya exista en el esquema. El cast se puede retirar tras regenerar.
+ */
+const memberProfiles = prisma.memberProfile as unknown as {
+  findUnique(args: unknown): Promise<ProfileRow | null>;
+  upsert(args: unknown): Promise<ProfileRow>;
+};
+
+function toDto(row: ProfileRow): MemberProfileDto {
   return {
     id: row.id,
     customerId: row.customerId,
@@ -37,6 +50,7 @@ function toDto(row: {
     avatarUrl: row.avatarUrl,
     interests: row.interests,
     visibility: row.visibility,
+    emailActivityOptIn: row.emailActivityOptIn === true,
     onboardingCompletedAt: row.onboardingCompletedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -50,7 +64,7 @@ export async function GET() {
   }
 
   try {
-    const profile = await prisma.memberProfile.findUnique({
+    const profile = await memberProfiles.findUnique({
       where: { customerId: customer.id },
     });
     return NextResponse.json({ profile: profile ? toDto(profile) : null });
@@ -76,12 +90,12 @@ export async function PUT(request: Request) {
   const data = parsed.data;
 
   try {
-    const current = await prisma.memberProfile.findUnique({
+    const current = await memberProfiles.findUnique({
       where: { customerId: customer.id },
       select: { onboardingCompletedAt: true },
     });
     const onboardingCompletedAt = current?.onboardingCompletedAt ?? new Date();
-    const profile = await prisma.memberProfile.upsert({
+    const profile = await memberProfiles.upsert({
       where: { customerId: customer.id },
       create: { customerId: customer.id, ...data, onboardingCompletedAt },
       update: { ...data, onboardingCompletedAt },
