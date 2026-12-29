@@ -1,14 +1,12 @@
 /**
  * Secciones estáticas de la landing «Red holística» · Server Components.
  *
- * Aquí solo hay marcado y copy: el movimiento vive en `scroll-fx.tsx`, el demo
- * en `match-demo.tsx`, el formulario en `lista-espera.tsx`, el acordeón en
- * `faq.tsx`, el Hero en `hero.tsx` y el mapa de ciudades en `mapa.tsx`.
- * Eso mantiene el HTML inicial ligero y el LCP temprano.
+ * Aquí solo hay marcado y copy: el hero vive en `hero.tsx`, el mapa anclado en
+ * `mapa.tsx`, el movimiento en `scroll-fx.tsx`, el demo en `match-demo.tsx`, el
+ * formulario en `lista-espera.tsx` y el acordeón en `faq.tsx`. Así el HTML
+ * inicial de las secciones tranquilas sigue siendo ligero.
  *
- * Sin `dangerouslySetInnerHTML`, sin imágenes base64 y sin cifras inventadas:
- * las ciudades solo muestran números si quien compone la página pasa datos
- * reales (`espera`, `circulos`).
+ * Sin `dangerouslySetInnerHTML`, sin imágenes base64 y sin cifras inventadas.
  */
 import Link from "next/link";
 import { config, copy } from "./landing-data";
@@ -41,10 +39,6 @@ export function Nav() {
     </header>
   );
 }
-
-/* Hero y mapa viven en islas cliente: `hero.tsx` (ruta e intención) y
-   `mapa.tsx` (carrusel de ciudades con buscador universal). Aquí quedan solo
-   las secciones estáticas. */
 
 /* ------------------------------- manifiesto ------------------------------- */
 

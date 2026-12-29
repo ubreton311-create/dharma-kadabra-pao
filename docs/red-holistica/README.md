@@ -11,6 +11,26 @@ en América y camina hacia el mundo.
 
 ---
 
+## Ronda 2 · lo que cambió tras la revisión
+
+1. **Hero nuevo y buscador de ciudad.** Portada editorial con el titular en
+   Playfair, el lead y los CTAs a la izquierda; a la derecha, el lienzo de la
+   ruta con la tarjeta «Ahora buscas». Debajo (y dentro del mismo bloque), la
+   tira con el buscador «¿Desde qué ciudad quieres conectar?» y el selector de
+   intención, que enciende los nodos del lienzo. Cierra la franja de olas
+   *México · LatAm · USA · Europa · Mundo*.
+2. **Mapa de ciudades.** 21 ciudades base en cuatro olas, tarjeta **Tu ciudad ·
+   En formación** para cualquier ciudad escrita (con estado/región, país y zona
+   horaria), filtro por ola/región, búsqueda por ciudad-estado-país y estado
+   vacío honesto. El carrusel móvil vuelve al inicio al filtrar o buscar.
+3. **FAQ completo y navbar sobre oscuro.** Las seis respuestas abren a la vez
+   (sin repetir ni cortar texto) y la barra cambia a tinta cuando pasa sobre la
+   sección anclada, sin costura y con contraste AA.
+
+Nada de esto toca Prisma, los círculos, la academia, el booking ni la tienda.
+
+---
+
 ## Cómo verla
 
 ```bash
@@ -51,10 +71,10 @@ Génesis no se reescribió.
 
 | # | Sección | Qué hace |
 | --- | --- | --- |
-| 1 | **Hero** | Portada editorial: ruta dorada América→Mundo (Tijuana/Rosarito → CDMX → Bogotá → Santiago → Buenos Aires → Miami → Madrid → Mundo) con parallax suave, selector rápido de intención que enciende la ruta, mini-buscador de ciudad que precarga la lista de espera y franja de confianza por regiones. |
+| 1 | **Hero** | Portada editorial a pantalla completa: titular, rueda y constelación con las cuatro intenciones, buscador de ciudad («¿Desde qué ciudad quieres conectar?») y selector de intención que enciende los nodos de la ruta. Debajo, la franja de expansión *México · LatAm · USA · Europa · Mundo*. |
 | 2 | **Manifiesto** | Texto fijo a la izquierda; cuatro frases numeradas que aparecen al entrar y la comparativa *Redes de ruido / Red de presencia*. |
 | 3 | **Match holístico** | Tres pasos + demo real: selector de intención (`radiogroup` con flechas), pila de tarjetas con arrastre (>90 px) y botones *Pasar / Me interesa*. Nada viaja al servidor. |
-| 4 | **Ciudades** | Carrusel editorial con snap (sin pinned: nunca secuestra el scroll vertical). 25 ciudades semilla en 4 olas, filtros por región, buscador universal sin acentos y tarjeta dinámica «Tu ciudad» (de catálogo o en formación). Cierra «Mundo». |
+| 4 | **Ciudades** | Sección anclada con **21 ciudades base en cuatro olas**, filtro por ola/región, búsqueda («Ciudad, estado o país») y tarjeta **Tu ciudad · En formación** para cualquier ciudad que escriba la persona. En móvil es un carrusel con `scroll-snap`. |
 | 5 | **Círculos** | Carrusel con `scroll-snap` (ratón, trackpad, teclado y touch). |
 | 6 | **Cozy IA** | Qué hace, tres límites explícitos, conversación de ejemplo con fuentes y controles de privacidad (checkbox nativos). |
 | 7 | **Academia** | Cursos, práctica y bitácora privada + cita de cierre. |
@@ -74,9 +94,43 @@ descargar, así que no se fabrican imágenes de respaldo—:
 | --- | --- | --- |
 | ![Completo 1440](./capturas/red-holistica-1440.webp) | ![Completo 768](./capturas/red-holistica-768.webp) | ![Completo 360](./capturas/red-holistica-360.webp) |
 
-| Portada | Match | Mapa anclado |
+**Hero nuevo y buscador de ciudad**
+
+| Portada 1440 | Intención activa | Ciudad escrita a mano |
 | --- | --- | --- |
-| ![Inicio 1440](./capturas/inicio-1440.webp) | ![Match](./capturas/match-holistico-1440.webp) | ![Mapa](./capturas/mapa-1440-b.webp) |
+| ![Inicio 1440](./capturas/inicio-1440.webp) | ![Propósito](./capturas/inicio-intencion-1440.webp) | ![Valle de Guadalupe](./capturas/inicio-ciudad-1440.webp) |
+
+| Portada 768 | Portada 360 |
+| --- | --- |
+| ![Inicio 768](./capturas/inicio-768.webp) | ![Inicio 360](./capturas/inicio-360.webp) |
+
+**Mapa por olas, «Tu ciudad» y búsqueda**
+
+| Inicio del recorrido | Tu ciudad | Filtro LatAm |
+| --- | --- | --- |
+| ![Mapa inicio](./capturas/mapa-1440-inicio.webp) | ![Tu ciudad](./capturas/mapa-1440-a.webp) | ![LatAm](./capturas/mapa-latam-1440.webp) |
+
+| Recorrido | Mapa 768 | Carrusel 360 |
+| --- | --- | --- |
+| ![Mapa b](./capturas/mapa-1440-b.webp) | ![Mapa 768](./capturas/mapa-768.webp) | ![Mapa 360](./capturas/mapa-360.webp) |
+
+| Carrusel deslizado | Búsqueda «chile» |
+| --- | --- |
+| ![Carrusel](./capturas/mapa-carrito-360.webp) | ![Chile](./capturas/mapa-chile-360.webp) |
+
+**Barra sobre fondo oscuro, FAQ completo y lista de espera**
+
+| Nav oscura 1440 | Nav oscura 360 |
+| --- | --- |
+| ![Nav oscura 1440](./capturas/navbar-oscuro-1440.webp) | ![Nav oscura 360](./capturas/navbar-oscuro-360.webp) |
+
+| FAQ 1440 (seis abiertas) | FAQ 360 |
+| --- | --- |
+| ![FAQ completo](./capturas/faq-completo-1440.webp) | ![FAQ 360](./capturas/faq-completo-360.webp) |
+
+| Lista precargada | Registro enviado (temporal) |
+| --- | --- |
+| ![Lista](./capturas/lista-espera-1440.webp) | ![Enviado](./capturas/lista-espera-enviada-1440.webp) |
 
 ![Banda de Home](./capturas/home-banda-1440.webp)
 
@@ -84,15 +138,10 @@ descargar, así que no se fabrican imágenes de respaldo—:
 
 Más piezas en [`./capturas`](./capturas):
 
-- `inicio-1440/768/360` · portada por ancho.
-- `manifiesto-1440`, `como-funciona-1440`, `circulos-1440`, `cozy-1440`,
-  `academia-1440`, `faq-1440`, `cierre-1440`.
-- `match-holistico-1440`, `match-proposito-1440`, `match-holistico-360`.
-- `mapa-1440-a/b/c` (tres fotogramas del recorrido lateral), `mapa-768`, `mapa-360`.
-- `lista-espera-1440`, `lista-espera-enviada-1440`, `lista-espera-768`,
-  `lista-espera-360`.
-- `cozy-360`, `faq-360`, `foco-teclado-1440` (anillo de foco visible).
-- `home-banda-1440`: la banda de Home con el flag encendido.
+- `manifiesto-1440`, `como-funciona-1440`, `match-holistico-1440`,
+  `circulos-1440`, `cozy-1440`, `academia-1440`, `faq-1440`, `cierre-1440`.
+- `lista-espera-768`, `lista-espera-360`.
+- `foco-teclado-1440`: anillo de foco visible sobre el CTA del hero.
 
 ---
 
@@ -158,11 +207,13 @@ Más piezas en [`./capturas`](./capturas):
 | Comprobación | Resultado |
 | --- | --- |
 | `npx tsc --noEmit` | limpio |
-| `npm run build` (flag encendido) | compila; `/red-holistica` 16.6 kB · 123 kB first load |
-| Revisión v2 (Hero/mapa/FAQ) | HTML SSR verificado: ruta completa, 6 FAQ, 25 ciudades sin cifras inventadas, `data-hz` retirado; rutas existentes 200 y waitlist 202 `temporal` sin base; flag apagado → 404 en ruta y API |
-| `npm test` | 390 pruebas, 390 en verde (contrato de olas, buscador y estados honestos) |
+| `npm run build` (flag encendido) | compila; `/red-holistica` 8.73 kB · 115 kB first load |
+| `npm test` | 383 pruebas, 383 en verde |
 | Chromium 1440 / 768 / 360 | `scrollWidth === innerWidth` en los tres; 0 errores de consola |
 | Reveals | 27/27 elementos revelados al recorrer la página |
+| Mapa | 21 ciudades + «Tu ciudad» + «Mundo»; `LatAm` → «8 de 21 ciudades»; `chile` → Santiago y Viña del Mar («2 de 21 ciudades»); `kyoto` → estado vacío «Todavía no está esa ciudad» |
+| FAQ | las seis respuestas abren a la vez (292/192/238/255/340/212 caracteres), sin repetir ni cortar texto |
+| Hero | buscador y selector de intención dentro del hero; «Valle de Guadalupe» genera chip y tarjeta; el carrusel vuelve al inicio al filtrar o buscar |
 | `prefers-reduced-motion` | sin desbordes; mapa en carrusel; contenido completo visible |
 | Flag apagado | `/red-holistica` y `/conexiones` → 404; `POST /api/waitlist` → 404; Home sin banda |
 | Rutas existentes | `/`, `/agenda`, `/tienda`, `/planes`, `/mi-cuenta` → 200; `/dashboard` → 307 a login |
@@ -212,13 +263,13 @@ docs/red-holistica/                 esta guía + capturas
 2. **Cifras por ciudad.** `espera` y `circulos` son opcionales: hoy no se pasa
    ninguna, así que no se muestra ningún número. Cuando existan datos reales,
    `ciudades` acepta ambos campos y la tarjeta los pinta.
-3. **Orden de ciudades.** Cuatro olas: México semilla (7) → Latinoamérica (8) →
-   Norteamérica hispana (5) → Europa y Mundo (5 + tarjeta Mundo). La ruta del
-   Hero sigue el orden editorial Tijuana/Rosarito → CDMX → Bogotá → Santiago →
-   Buenos Aires → Miami → Madrid → Mundo.
-4. **Sin pinned.** El mapa anclado anterior se retiró: repetía el gesto en cada
-   fotograma y secuestraba el scroll. El carrusel nativo con snap rinde igual
-   en 360/768/1440 y respeta `prefers-reduced-motion` sin casos especiales.
+3. **Ciudades abiertas y olas.** Cualquier ciudad del mundo puede registrarse
+   (ciudad + estado/región + país + zona horaria IANA) y la tarjeta «Tu ciudad»
+   aparece al inicio del recorrido. Las 21 base se agrupan en cuatro olas
+   (México semilla, LatAm, Norteamérica, Europa) y «Mundo» cierra la pista.
+4. **Orden de ciudades.** Se respeta la lista del brief (México → Colombia →
+   Argentina → Miami → Madrid → Lisboa). Si Miami debe ir antes que el cono sur,
+   se cambia el arreglo en `landing-data.ts` y nada más.
 5. **Respuesta a «¿Es solo para mujeres?».** Se redactó una versión abierta a
    quien comparte los valores; conviene confirmar la postura con la fundadora.
 6. **Cozy en la landing.** El botón flotante global se oculta en esta ruta

@@ -3,61 +3,40 @@
  *
  * Este módulo es neutro: no importa React ni nada de servidor, así que lo
  * pueden leer tanto Server Components (`secciones.tsx`) como islas cliente
- * (`match-demo.tsx`, `lista-espera.tsx`).
- *
- * Para EN: duplicar `copy` en `landing-data.en.ts` con la misma forma y
- * elegirlo por locale. `ciudadesBase` y `perfilesDemo` no son copy de marca,
- * pero sí texto de ejemplo: conviene traducirlos junto con el bloque.
+ * (`hero.tsx`, `mapa.tsx`, `lista-espera.tsx`).
  *
  * Reglas de esta pieza:
- * - Sin cifras inventadas: `espera` y `circulos` son opcionales y, si no se
- *   pasan, la ciudad simplemente no muestra números.
- * - Los perfiles del demo son ficticios (monograma, sin fotos) y la interfaz lo
- *   dice en voz alta.
+ * - **Nunca cifras inventadas.** `espera` y `circulos` son opcionales: si no
+ *   hay lectura real de base de datos, la ciudad se muestra «En formación»
+ *   con «—» en sus dos métricas, y el copy explica de qué depende activarla.
+ * - **Cualquier ciudad cuenta.** `ciudadesBase` son las ciudades sembradas por
+ *   olas, pero una persona puede escribir la suya: se guarda como
+ *   `CiudadElegida` (ciudad + estado/región + país + zona horaria) y aparece
+ *   como tarjeta «Tu ciudad · En formación».
+ * - Los perfiles del demo son ficticios (monograma, sin fotos) y la interfaz
+ *   lo dice en voz alta.
  * - Nada de cobros ni correos: la lista de espera solo registra el interés.
  */
 import type { CSSProperties } from "react";
 
 export type Intencion = "amor" | "tribu" | "proposito" | "sanacion";
 
-/** Región de apertura: el filtro visible del mapa y la Ola 4 comparte etiqueta. */
-export type RegionCiudad = "mexico" | "latam" | "norteamerica" | "europa" | "mundo";
-
-/** Ola de apertura (1 = semilla de México; 4 = Europa y Mundo). */
-export type OlaCiudad = 1 | 2 | 3 | 4;
-
-export const ETIQUETAS_OLA: Record<OlaCiudad, string> = {
-  1: "Ola 1 · México semilla",
-  2: "Ola 2 · Latinoamérica",
-  3: "Ola 3 · Norteamérica hispana",
-  4: "Ola 4 · Europa y Mundo",
-};
-
-export const ETIQUETAS_REGION: Record<RegionCiudad, string> = {
-  mexico: "México",
-  latam: "Latinoamérica",
-  norteamerica: "Norteamérica",
-  europa: "Europa",
-  mundo: "Mundo",
-};
-
-/**
- * Umbral honesto de activación de una ciudad: se abre al llegar a estas
- * personas en lista de espera **o** con una anfitriona local. Es una regla
- * publicada, no una cifra de registro: nunca se muestra como si ya existieran.
- */
-export const UMBRAL_CIUDAD_ACTIVA = 30;
+/** Las cuatro olas de expansión. El orden es la narrativa América → Mundo. */
+export type Region = "mexico" | "latam" | "norteamerica" | "europa";
 
 export type Ciudad = {
   id: string;
   nombre: string;
+  /** Estado, provincia o región (opcional: no todas las ciudades lo usan). */
+  estado?: string;
   pais: string;
-  /** Estado o región dentro del país (p. ej. «Baja California»). */
-  estadoRegion?: string;
-  /** Zona horaria IANA de la ciudad (p. ej. `America/Tijuana`). */
-  zonaHoraria?: string;
-  region: RegionCiudad;
-  ola: OlaCiudad;
+  /** Zona horaria IANA: sirve para coordinar encuentros sin adivinar. */
+  zona: string;
+  region: Region;
+  /** 1 México semilla · 2 Latinoamérica · 3 Norteamérica · 4 Europa y mundo. */
+  ola: 1 | 2 | 3 | 4;
+  /** Hay anfitriona local: la ciudad puede activarse sin esperar el umbral. */
+  anfitriona?: boolean;
   /** Personas en lista de espera. Si falta, no se muestra cifra. */
   espera?: number;
   /** Círculos activos. Si falta, no se muestra cifra. */
@@ -65,144 +44,16 @@ export type Ciudad = {
   encuentros: string[];
 };
 
-/**
- * Ciudad escrita por la visitante (buscador universal).
- * Si está en el catálogo, `enCatalogo` lleva su id; si no, queda registrada
- * como «Ciudad en formación» agrupada por país/región hasta alcanzar el umbral.
- */
-export type CiudadVisitada = {
+/** Ciudad escrita por la persona: puede no existir todavía en la red. */
+export type CiudadElegida = {
   nombre: string;
-  estadoRegion: string;
+  estado: string;
   pais: string;
-  zonaHoraria: string;
-  region: RegionCiudad;
-  enCatalogo: boolean;
-  idCatalogo?: string;
+  zona: string;
+  region: Region | "";
+  /** `true` si se eligió de la lista sembrada; `false` si la escribió. */
+  conocida: boolean;
 };
-
-/* ------------------------- buscador universal --------------------------- */
-
-/** Minúsculas sin acentos ni diéresis: «Merida» encuentra «Mérida». */
-export function normalizarTexto(texto: string): string {
-  return texto
-    .trim()
-    .toLowerCase()
-    .replace(/[áàäâ]/g, "a")
-    .replace(/[éèëê]/g, "e")
-    .replace(/[íìïî]/g, "i")
-    .replace(/[óòöô]/g, "o")
-    .replace(/[úùüû]/g, "u")
-    .replace(/ñ/g, "n")
-    .replace(/\s+/g, " ");
-}
-
-/**
- * Busca en el catálogo por nombre, estado/región o país, sin importar
- * acentos ni mayúsculas. Consulta vacía = todo el catálogo.
- */
-export function buscarEnCatalogo(consulta: string, catalogo: readonly Ciudad[]): Ciudad[] {
-  const q = normalizarTexto(consulta);
-  if (!q) return [...catalogo];
-  return catalogo.filter((ciudad) =>
-    normalizarTexto(`${ciudad.nombre} ${ciudad.estadoRegion ?? ""} ${ciudad.pais}`).includes(q),
-  );
-}
-
-/**
- * Resuelve el texto libre de una visitante a una `CiudadVisitada`.
- * Acepta «Rosarito», «Mérida, Yucatán, México» o «Santiago de Chile»;
- * si coincide con el catálogo devuelve los datos reales de esa ciudad.
- */
-export function resolverCiudadTexto(
-  texto: string,
-  catalogo: readonly Ciudad[],
-  zonaVista?: string,
-): CiudadVisitada {
-  const partes = texto.split(",").map((parte) => parte.trim()).filter(Boolean);
-  const nombreBuscado = normalizarTexto(partes[0] ?? texto);
-
-  const encontrada = catalogo.find((ciudad) => {
-    const nombreValido = normalizarTexto(ciudad.nombre);
-    return (
-      nombreBuscado === nombreValido ||
-      nombreBuscado === normalizarTexto(`${ciudad.nombre} ${ciudad.pais}`) ||
-      (partes.length > 1 &&
-        nombreBuscado === nombreValido &&
-        normalizarTexto(partes[partes.length - 1] ?? "") === normalizarTexto(ciudad.pais))
-    );
-  });
-
-  if (encontrada) {
-    return {
-      nombre: encontrada.nombre,
-      estadoRegion: partes[1] && normalizarTexto(partes[1]) !== normalizarTexto(encontrada.estadoRegion ?? "") ? partes[1] : (encontrada.estadoRegion ?? ""),
-      pais: encontrada.pais,
-      zonaHoraria: zonaVista?.trim() || encontrada.zonaHoraria || "",
-      region: encontrada.region,
-      enCatalogo: true,
-      idCatalogo: encontrada.id,
-    };
-  }
-
-  const paisEscrito = partes.length > 1 ? partes[partes.length - 1] : "";
-  return {
-    nombre: partes[0] ?? texto.trim(),
-    estadoRegion: partes.length > 2 ? partes[1] : "",
-    pais: paisEscrito,
-    zonaHoraria: zonaVista?.trim() || "",
-    region: regionDesdePais(paisEscrito),
-    enCatalogo: false,
-  };
-}
-
-/** Región aproximada desde el nombre del país escrito (solo para agrupar). */
-export function regionDesdePais(pais: string): RegionCiudad {
-  const p = normalizarTexto(pais);
-  if (!p) return "mundo";
-  if (/mexico|mexicano/.test(p)) return "mexico";
-  if (/estados unidos|usa|ee\.uu|canada/.test(p)) return "norteamerica";
-  if (/espana|portugal|reino unido|alemania|francia|italia|paises bajos|irlanda/.test(p)) return "europa";
-  if (/colombia|chile|argentina|peru|panama|costa rica|venezuela|ecuador|bolivia|paraguay|uruguay|guatemala|honduras|el salvador|nicaragua|cuba|republica dominicana/.test(p)) return "latam";
-  return "mundo";
-}
-
-/** Estado honesto de una ciudad para su tarjeta: nunca inventa cifras. */
-export type EstadoCiudad = {
-  etiqueta: string;
-  detalle: string;
-  activa: boolean;
-};
-
-export function estadoDeCiudad(
-  ciudad: Pick<Ciudad, "nombre" | "espera">,
-): EstadoCiudad {
-  if (ciudad.espera == null) {
-    return {
-      etiqueta: "En formación · Por confirmar",
-      detalle: `Sé de las primeras en ${ciudad.nombre}`,
-      activa: false,
-    };
-  }
-  if (ciudad.espera <= 0) {
-    return {
-      etiqueta: "En formación · 0 interesadas",
-      detalle: `Sé de las primeras en ${ciudad.nombre}`,
-      activa: false,
-    };
-  }
-  if (ciudad.espera >= UMBRAL_CIUDAD_ACTIVA) {
-    return {
-      etiqueta: `Activándose · ${ciudad.espera} interesadas`,
-      detalle: "Ya alcanzó el umbral: abre muy pronto",
-      activa: true,
-    };
-  }
-  return {
-    etiqueta: `En formación · ${ciudad.espera} interesadas`,
-    detalle: `Faltan ${UMBRAL_CIUDAD_ACTIVA - ciudad.espera} para activar ${ciudad.nombre}`,
-    activa: false,
-  };
-}
 
 export type PerfilDemo = {
   nombre: string;
@@ -212,8 +63,49 @@ export type PerfilDemo = {
   frase: string;
 };
 
-/** Orden canónico de las intenciones: el mismo en el demo, el formulario y el mapa. */
+/** Orden canónico de las intenciones: el mismo en el hero, el demo y el formulario. */
 export const ORDEN_INTENCIONES: Intencion[] = ["amor", "tribu", "proposito", "sanacion"];
+
+export const regiones: { id: Region; nombre: string; corto: string; ola: string }[] = [
+  { id: "mexico", nombre: "México", corto: "México", ola: "Ola 1 · semilla" },
+  { id: "latam", nombre: "Latinoamérica", corto: "LatAm", ola: "Ola 2" },
+  { id: "norteamerica", nombre: "Norteamérica", corto: "USA", ola: "Ola 3" },
+  { id: "europa", nombre: "Europa y el mundo", corto: "Europa", ola: "Ola 4" },
+];
+
+export const olas: {
+  id: 1 | 2 | 3 | 4;
+  nombre: string;
+  regiones: Region[];
+  detalle: string;
+}[] = [
+  { id: 1, nombre: "México semilla", regiones: ["mexico"], detalle: "Donde nace la red: Baja California, centro y sureste." },
+  { id: 2, nombre: "Latinoamérica", regiones: ["latam"], detalle: "El mismo idioma, otros cielos: de Bogotá a Santiago." },
+  { id: 3, nombre: "Norteamérica", regiones: ["norteamerica"], detalle: "Puentes al norte, con la misma intención." },
+  { id: 4, nombre: "Europa y el mundo", regiones: ["europa"], detalle: "Cuando haya presencia, abrimos la siguiente orilla." },
+];
+
+/** Zonas horarias ofrecidas al completar una ciudad escrita a mano. */
+export const zonas: { id: string; nombre: string }[] = [
+  { id: "America/Tijuana", nombre: "Pacífico · Tijuana, Ensenada, Rosarito" },
+  { id: "America/Hermosillo", nombre: "Sonora · Hermosillo" },
+  { id: "America/Mexico_City", nombre: "Centro de México · CDMX, Guadalajara" },
+  { id: "America/Monterrey", nombre: "Noreste · Monterrey" },
+  { id: "America/Merida", nombre: "Sureste · Mérida, Cancún" },
+  { id: "America/Bogota", nombre: "Colombia · Bogotá, Medellín" },
+  { id: "America/Lima", nombre: "Perú · Lima" },
+  { id: "America/Santiago", nombre: "Chile · Santiago, Viña del Mar" },
+  { id: "America/Argentina/Buenos_Aires", nombre: "Argentina · Buenos Aires" },
+  { id: "America/Panama", nombre: "Panamá · Ciudad de Panamá" },
+  { id: "America/New_York", nombre: "Este de USA · Miami, Nueva York" },
+  { id: "America/Chicago", nombre: "Centro de USA · Chicago, Austin" },
+  { id: "America/Denver", nombre: "Montaña · Denver" },
+  { id: "America/Los_Angeles", nombre: "Pacífico USA · Los Ángeles, San Diego" },
+  { id: "Europe/Madrid", nombre: "España · Madrid, Barcelona" },
+  { id: "Europe/Lisbon", nombre: "Portugal · Lisboa" },
+  { id: "Europe/London", nombre: "Reino Unido · Londres" },
+  { id: "Europe/Berlin", nombre: "Europa central · Berlín" },
+];
 
 export const copy = {
   marca: "Dharma Kadabra",
@@ -238,17 +130,30 @@ export const copy = {
     cta2: "Ver cómo funciona",
     scroll: "Desliza",
     ficha: "Próximamente · acceso anticipado",
-    intencionTitulo: "¿Qué quieres conectar hoy?",
-    intencionAyuda: "Elige una intención y mira cómo se ilumina la ruta.",
-    rutaTitulo: "La ruta de apertura",
-    rutaAyuda: "De Tijuana y Rosarito al mundo, ciudad a ciudad.",
-    ciudadTitulo: "¿Desde qué ciudad quieres conectar?",
-    ciudadPlaceholder: "Ej. Rosarito, Mérida o Santiago de Chile",
-    ciudadBoton: "Ir a la lista",
-    ciudadVacia: "Escribe tu ciudad para continuar.",
-    ciudadOk: "Perfecto: te llevamos a la lista con tu ciudad lista.",
-    ciudadEjemplos: "Prueba con",
-    confianza: "México · Latinoamérica · USA hispano · Europa · Mundo — apertura por ciudad y orden de registro",
+    buscador: {
+      etiqueta: "¿Desde qué ciudad quieres conectar?",
+      placeholder: "Escribe tu ciudad",
+      ayuda: "Cualquier ciudad del mundo. Si todavía no está, la abrimos contigo.",
+      sugerencias: "Sugerencias",
+      cta: "Sumar mi ciudad",
+      listo: "Tu ciudad:",
+      enFormacion: "En formación",
+      cambiar: "Cambiar",
+      aLista: "Ir a la lista",
+      libre: "La escribimos tal cual y la damos de alta contigo.",
+      anuncio: (ciudad: string) => `Listo. ${ciudad} queda en formación: la abrimos al llegar al umbral.`,
+    },
+    intencionEtiqueta: "¿Qué buscas ahora?",
+    intencionAyuda: "Elige una intención y mira cómo se encienden los nodos de la ruta.",
+    constelacionNota: "Ilustración: cada punto es una persona; la ruta, un puente entre ciudades.",
+    franjaEtiqueta: "Expansión por olas",
+    franja: [
+      { id: "mexico", nombre: "México", detalle: "Ola 1 · semilla" },
+      { id: "latam", nombre: "LatAm", detalle: "Ola 2" },
+      { id: "norteamerica", nombre: "USA", detalle: "Ola 3" },
+      { id: "europa", nombre: "Europa", detalle: "Ola 4" },
+      { id: "todas", nombre: "Mundo", detalle: "Todas las olas" },
+    ] as { id: Region | "todas"; nombre: string; detalle: string }[],
   },
   intenciones: {
     amor: { t: "Amor consciente", d: "Una pareja que camina contigo, no que te distrae." },
@@ -301,22 +206,39 @@ export const copy = {
     mundoT: "Mundo",
     mundoD: "Cuando América florezca, abrimos nuevas ciudades a donde haya personas que quieran conectar con presencia. Tu ciudad también puede ser la primera parada.",
     etiquetas: { espera: "en lista de espera", circulos: "círculos activos" },
-    nota: "Abrimos por ciudad y por orden de registro, en cuatro olas. Una ciudad se activa al llegar a 30 personas en lista de espera o con una anfitriona local. Las cifras se publican solo cuando hay datos reales.",
+    nota: "Abrimos por ciudad y por orden de registro: una ciudad se activa al llegar al umbral de personas en lista o cuando hay una anfitriona local. Las cifras se publican solo cuando hay datos reales.",
+    /** Se muestra solo cuando el mapa es un carrusel (móvil o reduced-motion). */
     ayuda: "Desliza para recorrer las ciudades",
-    buscarTitulo: "Busca tu ciudad",
-    buscarPlaceholder: "Escribe tu ciudad, estado o país…",
-    filtros: "Filtra por región",
-    todas: "Todas",
-    tuCiudad: "Tu ciudad",
-    tuCiudadFormacion: "Ciudad en formación",
-    tuCiudadD: "La escribiste tú: queda en formación, agrupada por país y región, hasta reunir a las primeras interesadas.",
-    unirme: "Unirme por esta ciudad",
-    sinResultados: "Ninguna ciudad del catálogo coincide todavía.",
-    sinResultadosD: "Si tu ciudad no está, créala tú: se registra como ciudad en formación y abre cuando llegue a 30 interesadas o tenga anfitriona local.",
-    crearCiudad: "Crear mi ciudad en la lista",
-    anterior: "Ciudad anterior",
-    siguiente: "Ciudad siguiente",
-    contador: "ciudades de la ruta",
+    filtros: { etiqueta: "Filtrar por ola o región", todas: "Todas" },
+    buscar: {
+      etiqueta: "Buscar ciudad",
+      placeholder: "Ciudad, estado o país",
+      limpiar: "Limpiar",
+      cuenta: "de",
+      lista: "ciudades",
+    },
+    olaPrefijo: "Ola",
+    enFormacion: "En formación",
+    estadoNota: "Se activa con el umbral de personas en lista o con una anfitriona local.",
+    anfitriona: "Con anfitriona local",
+    sinResultados: {
+      t: "Todavía no está esa ciudad",
+      p: "Escríbela arriba, en el buscador del inicio, y la damos de alta contigo.",
+    },
+    tuCiudad: {
+      etiqueta: "Tu ciudad",
+      titulo: "Tu ciudad · En formación",
+      completa: "Completar mi ciudad",
+      estado: "Estado o región",
+      pais: "País",
+      zona: "Zona horaria",
+      listo: "Listo: la damos de alta contigo.",
+      nota: "Con estos datos sabemos a quién avisar y a qué hora reunirnos.",
+      quitar: "Quitar",
+      zonaPendiente: "Zona por confirmar",
+    },
+    meta: { zona: "Zona horaria" },
+    mundoFiltro: "Mundo",
   },
   circulos: {
     ceja: "Presencial",
@@ -395,6 +317,8 @@ export const copy = {
     okTemporal: "Gracias. Tu registro quedó en esta vista previa y es temporal hasta que conectemos la base de datos.",
     err: "No pudimos registrarte ahora. Inténtalo en unos minutos.",
     errCorreo: "Revisa tu correo: parece incompleto.",
+    precarga: "Ciudad desde el inicio:",
+    precargaNota: "Puedes cambiarla aquí o escribir otra.",
   },
   faq: {
     ceja: "Preguntas",
@@ -402,27 +326,27 @@ export const copy = {
     items: [
       [
         "¿Es una app de citas?",
-        "No. El amor consciente es una de cuatro intenciones: también hay amistad y tribu, propósito y colaboración, y práctica y sanación. Es una red social holística para conocer personas afines a tu momento de vida, sin prisa, sin juego de apariencias y sin que nadie te escriba si tú no lo permites.",
+        "No. El amor consciente es una de cuatro intenciones; las otras tres son amistad y tribu, propósito y colaboración, y práctica y sanación. Una app de citas te muestra perfiles para elegir por foto: aquí declaras una intención y ves personas compatibles en valores, prácticas y momento de vida.",
       ],
       [
         "¿Es solo para mujeres?",
-        "Es un espacio pensado desde lo femenino —sereno, cuidado y sin ruido— y abierto a personas adultas que comparten esos valores y buscan conexiones conscientes. La red se construye ciudad a ciudad, con círculos pequeños y encuentros con presencia.",
+        "Es para personas adultas que buscan conexiones conscientes. La red está pensada desde lo femenino y lo sereno, y es abierta a quien comparte esos valores y ese cuidado, sin importar su género.",
       ],
       [
         "¿Cómo cuidan la seguridad?",
-        "Cuatro cuidados concretos: (1) la conexión es recíproca y consentida —nadie ve tu interés ni te escribe sin tu permiso—; (2) los primeros encuentros son círculos pequeños o espacios públicos y neutrales, nunca en casa de nadie; (3) puedes ocultar tu perfil, bloquear y reportar en cualquier momento, y los reportes los revisa una persona, no un algoritmo; (4) no compartimos tu correo ni tu teléfono con nadie.",
+        "La conexión es recíproca: nadie recibe tu interés hasta que también lo exprese. Los primeros encuentros ocurren en círculos guiados o en espacios públicos, y puedes reportar o bloquear a alguien en cualquier momento sin dar explicaciones.",
       ],
       [
         "¿Qué pasa con mis datos?",
-        "Hoy tus datos solo sirven para la lista de espera: nombre, correo, ciudad e intención, guardados conforme a la LFPDPPP. Sirven para abrir tu ciudad en orden de registro y avisarte del acceso. No se venden ni se usan para publicidad de terceros. Puedes pedir acceso, rectificación o eliminación cuando quieras escribiéndonos. La memoria de Cozy será siempre opcional: tú autorizas qué recuerda.",
+        "Se usan solo para darte el servicio, con tu consentimiento y conforme a la LFPDPPP. Tú decides qué recuerda Cozy y puedes pedir acceso, rectificación o eliminación cuando quieras; hoy la lista de espera guarda nombre, correo, ciudad e intención, nada más.",
       ],
       [
-        "¿En qué ciudades abren primero y cómo abren nuevas?",
-        "Abrimos por olas: primero México (Tijuana, Rosarito y Ensenada, CDMX, Guadalajara, Monterrey y Mérida); después Latinoamérica (Bogotá, Medellín, Santiago de Chile, Viña del Mar, Buenos Aires, Lima, Panamá y San José); luego la Norteamérica hispana (Miami, Los Ángeles, Houston, Nueva York y Toronto) y, por último, Europa y el mundo (Madrid, Barcelona, Lisboa, Londres y Berlín). Una ciudad nueva se activa al llegar a 30 personas en lista de espera o con una anfitriona local. Si tu ciudad no está en la ruta, escríbela: queda como ciudad en formación y abre en cuanto reúna a su tribu.",
+        "¿En qué ciudades abren primero?",
+        "Empezamos por México (Tijuana, Rosarito, Ensenada, CDMX, Guadalajara, Monterrey y Mérida) y seguimos con Latinoamérica, Norteamérica y Europa. La lista de espera define el orden: cuando una ciudad llega al umbral de personas registradas, o cuando hay una anfitriona local, se activa. Si la tuya no está, escríbela: la damos de alta contigo.",
       ],
       [
         "¿Ya tiene costo?",
-        "Todavía no. La lista de espera es gratuita y por ahora no hay ningún cobro. Cuando la red abra en tu ciudad te avisaremos antes de que exista cualquier plan de pago, para que decidas con calma y sin sorpresa.",
+        "Todavía no. Por ahora solo abrimos una lista de espera: registrarte no cuesta, no pide tarjeta y no te compromete a nada. Cuando exista una membresía, te diremos el precio antes de pedirte cualquier dato de pago.",
       ],
     ] as [string, string][],
   },
@@ -445,40 +369,97 @@ export const copy = {
 };
 
 /**
- * Catálogo de apertura en cuatro olas (25 ciudades semilla).
- * Sin cifras: `espera`/`circulos` quedan ausentes hasta tener lectura real
- * de la base; la tarjeta muestra entonces «En formación · Por confirmar».
+ * Ciudades sembradas, en cuatro olas. Ninguna lleva cifras: `espera` y
+ * `circulos` se rellenan solo cuando exista una lectura real de la base.
  */
-export const ciudadesCatalogo: Ciudad[] = [
-  // Ola 1 · México semilla
-  { id: "tijuana", nombre: "Tijuana", pais: "México", estadoRegion: "Baja California", zonaHoraria: "America/Tijuana", region: "mexico", ola: 1, encuentros: ["Cafés", "Caminatas", "Círculos"] },
-  { id: "rosarito", nombre: "Rosarito", pais: "México", estadoRegion: "Baja California", zonaHoraria: "America/Tijuana", region: "mexico", ola: 1, encuentros: ["Cafés", "Caminatas"] },
-  { id: "ensenada", nombre: "Ensenada", pais: "México", estadoRegion: "Baja California", zonaHoraria: "America/Tijuana", region: "mexico", ola: 1, encuentros: ["Caminatas", "Cenas"] },
-  { id: "cdmx", nombre: "CDMX", pais: "México", estadoRegion: "Ciudad de México", zonaHoraria: "America/Mexico_City", region: "mexico", ola: 1, encuentros: ["Cenas", "Círculos"] },
-  { id: "guadalajara", nombre: "Guadalajara", pais: "México", estadoRegion: "Jalisco", zonaHoraria: "America/Mexico_City", region: "mexico", ola: 1, encuentros: ["Cafés", "Retiros"] },
-  { id: "monterrey", nombre: "Monterrey", pais: "México", estadoRegion: "Nuevo León", zonaHoraria: "America/Monterrey", region: "mexico", ola: 1, encuentros: ["Caminatas", "Cenas"] },
-  { id: "merida", nombre: "Mérida", pais: "México", estadoRegion: "Yucatán", zonaHoraria: "America/Merida", region: "mexico", ola: 1, encuentros: ["Cafés", "Círculos"] },
-  // Ola 2 · Latinoamérica
-  { id: "bogota", nombre: "Bogotá", pais: "Colombia", zonaHoraria: "America/Bogota", region: "latam", ola: 2, encuentros: ["Cafés", "Círculos"] },
-  { id: "medellin", nombre: "Medellín", pais: "Colombia", zonaHoraria: "America/Bogota", region: "latam", ola: 2, encuentros: ["Caminatas", "Retiros"] },
-  { id: "santiago", nombre: "Santiago de Chile", pais: "Chile", zonaHoraria: "America/Santiago", region: "latam", ola: 2, encuentros: ["Cafés", "Caminatas"] },
-  { id: "vina-del-mar", nombre: "Viña del Mar", pais: "Chile", zonaHoraria: "America/Santiago", region: "latam", ola: 2, encuentros: ["Caminatas", "Retiros"] },
-  { id: "buenos-aires", nombre: "Buenos Aires", pais: "Argentina", zonaHoraria: "America/Argentina/Buenos_Aires", region: "latam", ola: 2, encuentros: ["Cenas", "Cafés"] },
-  { id: "lima", nombre: "Lima", pais: "Perú", zonaHoraria: "America/Lima", region: "latam", ola: 2, encuentros: ["Cafés", "Círculos"] },
-  { id: "ciudad-de-panama", nombre: "Ciudad de Panamá", pais: "Panamá", zonaHoraria: "America/Panama", region: "latam", ola: 2, encuentros: ["Cenas", "Círculos"] },
-  { id: "san-jose", nombre: "San José", pais: "Costa Rica", zonaHoraria: "America/Costa_Rica", region: "latam", ola: 2, encuentros: ["Caminatas", "Cafés"] },
-  // Ola 3 · Norteamérica hispana
-  { id: "miami", nombre: "Miami", pais: "Estados Unidos", estadoRegion: "Florida", zonaHoraria: "America/New_York", region: "norteamerica", ola: 3, encuentros: ["Cafés", "Círculos"] },
-  { id: "los-angeles", nombre: "Los Ángeles", pais: "Estados Unidos", estadoRegion: "California", zonaHoraria: "America/Los_Angeles", region: "norteamerica", ola: 3, encuentros: ["Caminatas", "Cenas"] },
-  { id: "houston", nombre: "Houston", pais: "Estados Unidos", estadoRegion: "Texas", zonaHoraria: "America/Chicago", region: "norteamerica", ola: 3, encuentros: ["Cafés", "Círculos"] },
-  { id: "nueva-york", nombre: "Nueva York", pais: "Estados Unidos", estadoRegion: "Nueva York", zonaHoraria: "America/New_York", region: "norteamerica", ola: 3, encuentros: ["Cenas", "Retiros"] },
-  { id: "toronto", nombre: "Toronto", pais: "Canadá", zonaHoraria: "America/Toronto", region: "norteamerica", ola: 3, encuentros: ["Cafés", "Caminatas"] },
-  // Ola 4 · Europa y Mundo
-  { id: "madrid", nombre: "Madrid", pais: "España", zonaHoraria: "Europe/Madrid", region: "europa", ola: 4, encuentros: ["Cenas", "Caminatas"] },
-  { id: "barcelona", nombre: "Barcelona", pais: "España", zonaHoraria: "Europe/Madrid", region: "europa", ola: 4, encuentros: ["Cafés", "Círculos"] },
-  { id: "lisboa", nombre: "Lisboa", pais: "Portugal", zonaHoraria: "Europe/Lisbon", region: "europa", ola: 4, encuentros: ["Retiros", "Caminatas"] },
-  { id: "londres", nombre: "Londres", pais: "Reino Unido", zonaHoraria: "Europe/London", region: "europa", ola: 4, encuentros: ["Cenas", "Círculos"] },
-  { id: "berlin", nombre: "Berlín", pais: "Alemania", zonaHoraria: "Europe/Berlin", region: "europa", ola: 4, encuentros: ["Caminatas", "Retiros"] },
+export const ciudadesBase: Ciudad[] = [
+  /* Ola 1 · México semilla */
+  { id: "tijuana", nombre: "Tijuana", estado: "Baja California", pais: "México", zona: "America/Tijuana", region: "mexico", ola: 1, encuentros: ["Cafés", "Caminatas"] },
+  { id: "rosarito", nombre: "Rosarito", estado: "Baja California", pais: "México", zona: "America/Tijuana", region: "mexico", ola: 1, encuentros: ["Playas", "Cenas"] },
+  { id: "ensenada", nombre: "Ensenada", estado: "Baja California", pais: "México", zona: "America/Tijuana", region: "mexico", ola: 1, encuentros: ["Viñedos", "Caminatas"] },
+  { id: "cdmx", nombre: "CDMX", estado: "Ciudad de México", pais: "México", zona: "America/Mexico_City", region: "mexico", ola: 1, encuentros: ["Cenas", "Círculos"] },
+  { id: "guadalajara", nombre: "Guadalajara", estado: "Jalisco", pais: "México", zona: "America/Mexico_City", region: "mexico", ola: 1, encuentros: ["Cafés", "Retiros"] },
+  { id: "monterrey", nombre: "Monterrey", estado: "Nuevo León", pais: "México", zona: "America/Monterrey", region: "mexico", ola: 1, encuentros: ["Caminatas", "Cenas"] },
+  { id: "merida", nombre: "Mérida", estado: "Yucatán", pais: "México", zona: "America/Merida", region: "mexico", ola: 1, encuentros: ["Cenotes", "Cafés"] },
+
+  /* Ola 2 · Latinoamérica */
+  { id: "bogota", nombre: "Bogotá", estado: "Cundinamarca", pais: "Colombia", zona: "America/Bogota", region: "latam", ola: 2, encuentros: ["Cafés", "Círculos"] },
+  { id: "medellin", nombre: "Medellín", estado: "Antioquia", pais: "Colombia", zona: "America/Bogota", region: "latam", ola: 2, encuentros: ["Caminatas", "Retiros"] },
+  { id: "lima", nombre: "Lima", estado: "Lima", pais: "Perú", zona: "America/Lima", region: "latam", ola: 2, encuentros: ["Cenas", "Baños de sonido"] },
+  { id: "santiago", nombre: "Santiago", estado: "Región Metropolitana", pais: "Chile", zona: "America/Santiago", region: "latam", ola: 2, encuentros: ["Cafés", "Cerros"] },
+  { id: "vina-del-mar", nombre: "Viña del Mar", estado: "Valparaíso", pais: "Chile", zona: "America/Santiago", region: "latam", ola: 2, encuentros: ["Playas", "Caminatas"] },
+  { id: "buenos-aires", nombre: "Buenos Aires", estado: "Ciudad Autónoma", pais: "Argentina", zona: "America/Argentina/Buenos_Aires", region: "latam", ola: 2, encuentros: ["Cenas", "Cafés"] },
+  { id: "panama", nombre: "Ciudad de Panamá", estado: "Panamá", pais: "Panamá", zona: "America/Panama", region: "latam", ola: 2, encuentros: ["Cafés", "Círculos"] },
+
+  /* Ola 3 · Norteamérica */
+  { id: "miami", nombre: "Miami", estado: "Florida", pais: "Estados Unidos", zona: "America/New_York", region: "norteamerica", ola: 3, encuentros: ["Cafés", "Círculos"] },
+  { id: "san-diego", nombre: "San Diego", estado: "California", pais: "Estados Unidos", zona: "America/Los_Angeles", region: "norteamerica", ola: 3, encuentros: ["Playas", "Caminatas"] },
+  { id: "los-angeles", nombre: "Los Ángeles", estado: "California", pais: "Estados Unidos", zona: "America/Los_Angeles", region: "norteamerica", ola: 3, encuentros: ["Cafés", "Retiros"] },
+  { id: "nueva-york", nombre: "Nueva York", estado: "Nueva York", pais: "Estados Unidos", zona: "America/New_York", region: "norteamerica", ola: 3, encuentros: ["Cenas", "Círculos"] },
+
+  /* Ola 4 · Europa y el mundo */
+  { id: "madrid", nombre: "Madrid", estado: "Comunidad de Madrid", pais: "España", zona: "Europe/Madrid", region: "europa", ola: 4, encuentros: ["Cenas", "Caminatas"] },
+  { id: "barcelona", nombre: "Barcelona", estado: "Cataluña", pais: "España", zona: "Europe/Madrid", region: "europa", ola: 4, encuentros: ["Cafés", "Playas"] },
+  { id: "lisboa", nombre: "Lisboa", estado: "Lisboa", pais: "Portugal", zona: "Europe/Lisbon", region: "europa", ola: 4, encuentros: ["Retiros", "Caminatas"] },
+];
+
+/** Normaliza para comparar sin acentos, mayúsculas ni espacios de sobra. */
+export function normalizar(texto: string): string {
+  return texto
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+/** Busca una ciudad sembrada por nombre exacto y, si no, por coincidencia. */
+export function buscarCiudad(texto: string, ciudades: Ciudad[] = ciudadesBase): Ciudad | undefined {
+  const buscado = normalizar(texto);
+  if (!buscado) return undefined;
+  return (
+    ciudades.find((ciudad) => normalizar(ciudad.nombre) === buscado) ??
+    ciudades.find((ciudad) => normalizar(ciudad.nombre).startsWith(buscado)) ??
+    ciudades.find((ciudad) => normalizar(`${ciudad.nombre} ${ciudad.estado ?? ""} ${ciudad.pais}`).includes(buscado))
+  );
+}
+
+/** Convierte una ciudad sembrada en la selección que viaja por la landing. */
+export function elegidaDeCiudad(ciudad: Ciudad): CiudadElegida {
+  return {
+    nombre: ciudad.nombre,
+    estado: ciudad.estado ?? "",
+    pais: ciudad.pais,
+    zona: ciudad.zona,
+    region: ciudad.region,
+    conocida: true,
+  };
+}
+
+/** Ciudad escrita a mano: se guarda completa, pero sin inventarle datos. */
+export function elegidaDesdeTexto(texto: string, ciudades: Ciudad[] = ciudadesBase): CiudadElegida {
+  const sembrada = buscarCiudad(texto, ciudades);
+  if (sembrada) return elegidaDeCiudad(sembrada);
+  return { nombre: texto.trim(), estado: "", pais: "", zona: "", region: "", conocida: false };
+}
+
+/** Texto corto de ubicación: «Rosarito, Baja California · México». */
+export function ubicacionCorta(ciudad: Pick<CiudadElegida, "estado" | "pais">): string {
+  return [ciudad.estado, ciudad.pais].filter(Boolean).join(" · ");
+}
+
+/**
+ * Nodos de la ruta del hero. Las coordenadas son porcentajes del lienzo y la
+ * intención solo decide qué nodos se encienden: no hay cifras ni promesas.
+ */
+export const rutaHero: { id: string; nombre: string; x: number; y: number; int: Intencion[] }[] = [
+  { id: "tijuana", nombre: "Tijuana", x: 7, y: 62, int: ["amor", "tribu"] },
+  { id: "cdmx", nombre: "CDMX", x: 19, y: 77, int: ["tribu", "proposito"] },
+  { id: "bogota", nombre: "Bogotá", x: 33, y: 88, int: ["amor", "sanacion"] },
+  { id: "lima", nombre: "Lima", x: 43, y: 70, int: ["sanacion", "proposito"] },
+  { id: "santiago", nombre: "Santiago", x: 52, y: 88, int: ["tribu", "amor"] },
+  { id: "miami", nombre: "Miami", x: 63, y: 56, int: ["proposito", "tribu"] },
+  { id: "madrid", nombre: "Madrid", x: 80, y: 32, int: ["amor", "proposito", "sanacion"] },
+  { id: "mundo", nombre: "Mundo", x: 92, y: 12, int: ["amor", "tribu", "proposito", "sanacion"] },
 ];
 
 /** Alias histórico: el catálogo completo de ciudades semilla por olas. */
@@ -687,9 +668,11 @@ export type Registro = {
   nombre: string;
   correo: string;
   ciudad: string;
-  estadoRegion?: string;
+  /** Estado, provincia o región escrita por la persona (opcional). */
+  estado?: string;
   pais?: string;
-  zonaHoraria?: string;
+  /** Zona horaria IANA (opcional). */
+  zona?: string;
   intencion: Intencion | "";
   origen: "red-holistica";
 };

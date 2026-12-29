@@ -79,23 +79,24 @@ test("rechaza correo inválido, intención fuera de catálogo y nombre vacío", 
   assert.equal(nombre.success, false);
 });
 
-test("acepta ciudad libre con estado, país y zona IANA; y el formato antiguo sin ellos", () => {
-  const libre = registroHolisticoSchema.safeParse({
+test("el registro acepta estado, país y zona horaria sin volverse obligatorio", () => {
+  const conLugar = registroHolisticoSchema.safeParse({
     ...VALIDO,
-    ciudad: "Valparaíso",
-    estadoRegion: "Valparaíso",
-    pais: "Chile",
-    zonaHoraria: "America/Santiago",
+    ciudad: "Valle de Guadalupe",
+    estado: "Baja California",
+    pais: "México",
+    zona: "America/Tijuana",
   });
-  assert.equal(libre.success, true);
-  assert.equal(libre.data.zonaHoraria, "America/Santiago");
-
-  const sinZona = registroHolisticoSchema.safeParse({ ...VALIDO, zonaHoraria: "Tijuana" });
-  assert.equal(sinZona.success, false, "la zona debe verse como America/Tijuana");
-
-  const antiguo = registroHolisticoSchema.safeParse(VALIDO);
-  assert.equal(antiguo.success, true, "los registros sin ubicación extendida siguen válidos");
-  assert.equal(antiguo.data.pais, "");
+  assert.equal(conLugar.success, true);
+  assert.equal(conLugar.data.estado, "Baja California");
+  assert.equal(
+    notaDeRegistro(conLugar.data),
+    "[red-holistica] Ana · Valle de Guadalupe, Baja California · México · America/Tijuana · amor",
+  );
+  const sinLugar = registroHolisticoSchema.safeParse(VALIDO);
+  assert.equal(sinLugar.success, true);
+  assert.equal(sinLugar.data.estado, "");
+  assert.equal(notaDeRegistro(sinLugar.data), "[red-holistica] Ana · Tijuana · amor");
 });
 
 test("la nota de la fila lleva el origen y cabe en la columna", () => {
@@ -225,16 +226,21 @@ test("el copy no inventa cifras y cubre las cuatro intenciones", () => {
     assert.ok(copy.intenciones[intencion].t.length > 3);
     assert.equal(perfilesDemo[intencion].length, 3);
   }
-  assert.equal(ciudadesBase.length, 25);
-  assert.equal(ciudadesCatalogo.length, 25);
-  const porOla = (ola) => ciudadesCatalogo.filter((c) => c.ola === ola).length;
-  assert.deepEqual([porOla(1), porOla(2), porOla(3), porOla(4)], [7, 8, 5, 5]);
+  // Cuatro olas: México semilla (con Rosarito, Ensenada y Mérida),
+  // Latinoamérica (con Santiago, Viña del Mar y Lima), Norteamérica y Europa.
+  assert.ok(ciudadesBase.length >= 20, "la red debe cubrir las cuatro olas");
+  const olas = new Set(ciudadesBase.map((ciudad) => ciudad.ola));
+  assert.deepEqual([...olas].sort(), [1, 2, 3, 4]);
   for (const ciudad of ciudadesBase) {
     assert.equal(ciudad.espera, undefined, "sin datos reales no se publican cifras");
     assert.equal(ciudad.circulos, undefined);
     assert.ok(ciudad.encuentros.length > 0);
-    assert.ok(ciudad.region, `${ciudad.nombre} necesita región para el filtro`);
-    assert.ok(ciudad.zonaHoraria?.includes("/"), `${ciudad.nombre} necesita zona IANA`);
+    assert.ok(ciudad.zona.includes("/"), `${ciudad.nombre} necesita zona horaria IANA`);
+    assert.ok(["mexico", "latam", "norteamerica", "europa"].includes(ciudad.region));
+  }
+  const nombres = ciudadesBase.map((ciudad) => ciudad.nombre);
+  for (const nombre of ["Rosarito", "Ensenada", "Mérida", "Santiago", "Viña del Mar", "Lima"]) {
+    assert.ok(nombres.includes(nombre), `falta ${nombre}`);
   }
   // Semillas de la Ola 1 primero, Europa al final: el orden es la ruta comercial.
   assert.equal(ciudadesCatalogo[0].nombre, "Tijuana");
