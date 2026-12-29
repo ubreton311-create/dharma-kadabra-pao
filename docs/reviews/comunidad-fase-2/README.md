@@ -1,5 +1,14 @@
 # Fase 2 · Comunidad Feed — QA, capturas e iteración 2
 
+> **Nota posterior (29 dic 2026).** El cron del resumen de actividad pasó de
+> horario a **diario** (`0 12 * * *`) por el límite del plan Hobby de Vercel,
+> que solo admite una ejecución al día por cron. Donde este informe dice
+> «cron horario» o «un correo por hora» hay que leer «cron diario» y «un correo
+> al día». La consulta del resumen nunca se limitó a la última hora: cada pasada
+> toma los avisos con `emailedAt = null`, así que no se pierde actividad; la
+> clave `digest:<cliente>:<hora>` sigue sirviendo de idempotencia. El cambio se
+> hizo en `vercel.json` y en comentarios, sin tocar la lógica.
+
 Revisión de la Fase 2 del programa Comunidad 2027: feed privado, grupos,
 publicaciones, comentarios, reacciones, guardados, moderación con filtro previo,
 avisos y operación (invitaciones, lista de espera y permisos de moderación).

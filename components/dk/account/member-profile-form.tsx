@@ -263,7 +263,7 @@ export function MemberProfileForm({
                 Un resumen al día de la actividad de la comunidad
               </span>
               <span className="block text-[12px] leading-relaxed text-dk-humo">
-                Agrupamos las respuestas y reacciones en un solo correo por hora. Si lo dejas
+                Agrupamos las respuestas y reacciones en un solo correo al día. Si lo dejas
                 apagado, igual te avisaremos si moderamos algo tuyo.
               </span>
             </span>

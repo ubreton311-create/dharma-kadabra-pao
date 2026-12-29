@@ -1,9 +1,11 @@
 /**
  * GET /api/cron/community-digest · Fase 2 Comunidad 2027.
  *
- * Cron horario de Vercel (`0 * * * *`): agrupa en un solo correo por persona
- * los avisos de la última hora que respetan el opt-in y reintenta el buzón de
- * salida con backoff. Se autoriza con `CRON_SECRET` o con una sesión ADMIN.
+ * Cron diario de Vercel (`0 12 * * *`, plan Hobby): agrupa en un solo correo
+ * por persona **todos** los avisos pendientes (`emailedAt = null`) que respetan
+ * el opt-in y reintenta el buzón de salida con backoff. La agrupación no pierde
+ * actividad si el cron se salta una ejecución: cada pasada toma lo pendiente,
+ * no una ventana de una hora. Se autoriza con `CRON_SECRET` o con sesión ADMIN.
  */
 import { NextResponse } from "next/server";
 import { authorizeServiceOrRole } from "../../../../lib/rbac";
