@@ -25,7 +25,14 @@
  *   agrupados una vez al día.
  * - `FEATURE_DK_MEDIA` (Fase 2): subida de imágenes a Vercel Blob.
  * - `FEATURE_DK_ACADEMIA` (Fase 3): cursos y lecciones.
- * - `FEATURE_DK_COZY_RAG` (Fase 3): asistente Cozy con recuperación.
+ * - `FEATURE_DK_COZY_RAG` (Fase 3): recuperación sobre conocimiento (PR D la
+ *   deja preparada con un stub: sin pgvector verificado no hay búsqueda real).
+ * - `FEATURE_DK_COZY_V2` (Fase lógica PR D): Cozy de miembro con
+ *   conversaciones persistidas en BD (`/api/cozy/conversations/*`). No toca
+ *   el endpoint legacy de tienda `/api/cozy`.
+ * - `FEATURE_DK_COZY_MEMORY` (Fase lógica PR D): memoria consentida de Cozy
+ *   (activar/listar/crear/editar/borrar/revocar). Apagada por defecto: sin
+ *   consentimiento explícito de la clienta no se guarda ni se inyecta nada.
  * - `FEATURE_DK_JOURNAL` (Fase lógica PR C): bitácora privada persistida en
  *   BD (`JournalEntry`) en `/mi-cuenta/bitacora` y `/api/journal/*`. Apagado,
  *   la bitácora sigue en el dispositivo como en la fase visual.
@@ -54,6 +61,8 @@ export type FeatureKey =
   | "FEATURE_DK_MEDIA"
   | "FEATURE_DK_ACADEMIA"
   | "FEATURE_DK_COZY_RAG"
+  | "FEATURE_DK_COZY_V2"
+  | "FEATURE_DK_COZY_MEMORY"
   | "FEATURE_DK_CIRCLES"
   | "FEATURE_DK_JOURNAL"
   | "FEATURE_DK_HOLISTIC_LANDING";
@@ -68,6 +77,8 @@ export const FEATURE_KEYS: readonly FeatureKey[] = [
   "FEATURE_DK_MEDIA",
   "FEATURE_DK_ACADEMIA",
   "FEATURE_DK_COZY_RAG",
+  "FEATURE_DK_COZY_V2",
+  "FEATURE_DK_COZY_MEMORY",
   "FEATURE_DK_CIRCLES",
   "FEATURE_DK_JOURNAL",
   "FEATURE_DK_HOLISTIC_LANDING",

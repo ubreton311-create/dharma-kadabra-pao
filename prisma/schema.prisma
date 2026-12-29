@@ -121,6 +121,9 @@ model Customer {
   enrollments              Enrollment[]
   lessonProgress           LessonProgress[]
   journalEntries           JournalEntry[]
+  cozyConversations        CozyConversation[]
+  cozyMemories             CozyMemory[]
+  cozyMemoryConsent        CozyMemoryConsent?
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 }
@@ -951,4 +954,85 @@ model JournalEntry {
   updatedAt  DateTime @updatedAt
 
   @@index([customerId, updatedAt])
+}
+
+// ─── Fase lógica PR D · Cozy de miembro real + memoria consentida (aditivo) ─
+// Conversaciones persistidas y aisladas por clienta. La memoria es OPT-IN:
+// nace apagada y solo se usa/inyecta con consentimiento activo vigente;
+// revocar borra las memorias guardadas. Los chunks de conocimiento se dejan
+// PREPARADOS sin vector: la columna pgvector (`Unsupported("vector(N)")`)
+// solo se agrega cuando la extensión esté verificada en Supabase; la
+// búsqueda vive detrás de `FEATURE_DK_COZY_RAG` como stub sin resultados.
+model CozyConversation {
+  id         String   @id @default(cuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  title      String   @default("")
+  // ACTIVE | ARCHIVED
+  status     String   @default("ACTIVE")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  messages   CozyMessage[]
+
+  @@index([customerId, updatedAt])
+}
+
+model CozyMessage {
+  id             String           @id @default(cuid())
+  conversationId String
+  conversation   CozyConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  // user | assistant (el prompt de sistema no se persiste como mensaje)
+  role           String
+  content        String
+  // Proveedor/modelo que respondió (foto para auditoría de calidad);
+  // "local-fallback" = aviso honesto de degradación, sin respuesta simulada.
+  provider       String   @default("")
+  createdAt      DateTime @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+model CozyMemory {
+  id         String    @id @default(cuid())
+  customerId String
+  customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  content    String
+  // explicit | conversation (origen declarado de la memoria)
+  source     String    @default("explicit")
+  active     Boolean   @default(true)
+  expiresAt  DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([customerId, active])
+}
+
+// Consentimiento de memoria: uno por clienta. Sin fila o con active=false
+// no se guarda ni se inyecta memoria alguna. Revocar pone revokedAt y borra
+// las filas de `CozyMemory` (la prueba del consentimiento se queda).
+model CozyMemoryConsent {
+  id          String    @id @default(cuid())
+  customerId  String    @unique
+  customer    Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  active      Boolean   @default(false)
+  consentedAt DateTime?
+  revokedAt   DateTime?
+  expiresAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+// Preparado para RAG (PR D no recupera nada todavía): cuando pgvector esté
+// verificado en Supabase se agrega `embedding Unsupported("vector(1536)")?`
+// más un índice HNSW/IVFFlat, y la búsqueda se enciende con el mismo flag.
+model CozyKnowledgeChunk {
+  id        String   @id @default(cuid())
+  source    String   @default("")
+  title     String   @default("")
+  text      String
+  metadata  Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([source])
 }

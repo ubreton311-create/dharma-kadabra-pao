@@ -30,6 +30,12 @@ import * as communityPostReactions from "../community/posts/[id]/reactions/handl
 import * as communityPostSave from "../community/posts/[id]/save/handler";
 import * as communityReports from "../community/reports/handler";
 import * as cozy from "../cozy/handler";
+import * as cozyConversations from "../cozy/conversations/handler";
+import * as cozyConversationById from "../cozy/conversations/[id]/handler";
+import * as cozyConversationMessages from "../cozy/conversations/[id]/messages/handler";
+import * as cozyMemory from "../cozy/memory/handler";
+import * as cozyMemoryById from "../cozy/memory/[id]/handler";
+import * as cozyMemoryConsent from "../cozy/memory/consent/handler";
 import * as academia from "../academia/handler";
 import * as academiaBySlug from "../academia/[slug]/handler";
 import * as academiaEnroll from "../academia/[slug]/enroll/handler";
@@ -185,6 +191,17 @@ const routeHandlers: Record<string, HandlerGroup> = {
   "circles/[slug]/prompts": { POST: circlePrompts.POST },
   "circles/[slug]/prompts/[id]": { PATCH: circlePromptById.PATCH },
   "circles/[slug]/prompts/[id]/respond": { POST: circlePromptRespond.POST },
+  // Cozy de miembro (Fase lógica PR D). El legacy "cozy" (tienda) no se toca.
+  "cozy/conversations": { GET: cozyConversations.GET, POST: cozyConversations.POST },
+  "cozy/conversations/[id]": {
+    GET: cozyConversationById.GET,
+    PATCH: cozyConversationById.PATCH,
+    DELETE: cozyConversationById.DELETE,
+  },
+  "cozy/conversations/[id]/messages": { POST: cozyConversationMessages.POST },
+  "cozy/memory": { GET: cozyMemory.GET, POST: cozyMemory.POST },
+  "cozy/memory/[id]": { PATCH: cozyMemoryById.PATCH, DELETE: cozyMemoryById.DELETE },
+  "cozy/memory/consent": { GET: cozyMemoryConsent.GET, POST: cozyMemoryConsent.POST },
   // Academia y bitácora (Fase lógica PR C).
   academia: { GET: academia.GET },
   "academia/[slug]": { GET: academiaBySlug.GET },
@@ -270,12 +287,41 @@ function resolveAcademiaJournalEndpoint(path: string[]) {
   return null;
 }
 
+/**
+ * Rutas del Cozy de miembro (`/api/cozy/conversations/*`, `/api/cozy/memory/*`).
+ * El legacy `POST /api/cozy` (una sola palabra) sigue cayendo en la clave
+ * `cozy` por el join final; aquí solo se resuelven los sub-recursos nuevos.
+ */
+function resolveCozyMemberEndpoint(path: string[]) {
+  if (path[0] !== "cozy" || path.length < 2) return null;
+  if (path[1] === "conversations") {
+    if (path.length === 2) return { key: "cozy/conversations", params: undefined };
+    const id = path[2];
+    if (path.length === 3) return { key: "cozy/conversations/[id]", params: { id } };
+    if (path.length === 4 && path[3] === "messages") {
+      return { key: "cozy/conversations/[id]/messages", params: { id } };
+    }
+    return null;
+  }
+  if (path[1] === "memory") {
+    if (path.length === 2) return { key: "cozy/memory", params: undefined };
+    // Literal antes que [id]: «consent» también matchea el patrón [id].
+    if (path.length === 3 && path[2] === "consent") return { key: "cozy/memory/consent", params: undefined };
+    if (path.length === 3) return { key: "cozy/memory/[id]", params: { id: path[2] } };
+    return null;
+  }
+  return null;
+}
+
 function resolveEndpoint(path: string[]) {
   if (path[0] === "community") {
     return resolveCommunityEndpoint(path) ?? { key: path.join("/"), params: undefined };
   }
   if (path[0] === "circles") {
     return resolveCirclesEndpoint(path) ?? { key: path.join("/"), params: undefined };
+  }
+  if (path[0] === "cozy" && path.length > 1) {
+    return resolveCozyMemberEndpoint(path) ?? { key: path.join("/"), params: undefined };
   }
   if (path[0] === "academia" || path[0] === "journal") {
     return resolveAcademiaJournalEndpoint(path) ?? { key: path.join("/"), params: undefined };

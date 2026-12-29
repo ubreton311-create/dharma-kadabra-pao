@@ -29,6 +29,8 @@ test("existen los flags conocidos y todos nacen apagados", () => {
     "FEATURE_DK_MEDIA",
     "FEATURE_DK_ACADEMIA",
     "FEATURE_DK_COZY_RAG",
+    "FEATURE_DK_COZY_V2",
+    "FEATURE_DK_COZY_MEMORY",
     "FEATURE_DK_CIRCLES",
     "FEATURE_DK_JOURNAL",
     "FEATURE_DK_HOLISTIC_LANDING",
