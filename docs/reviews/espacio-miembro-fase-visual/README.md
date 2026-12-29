@@ -208,6 +208,25 @@ lib/rbac-config.ts                         rutas nuevas excluidas de ENGINEER
 
 ---
 
+## 5 bis. Fix de Vercel Hobby (cron diario)
+
+El plan Hobby no admite crons más frecuentes que una vez al día, así que
+`vercel.json` pasa el resumen de actividad de `0 * * * *` a **`0 12 * * *`**
+(12:00 UTC = 05:00 en Tijuana). El de avisos de agenda ya era diario
+(`0 9 * * *`): con este cambio el proyecto vuelve a estar dentro del límite de
+dos crons diarios.
+
+Sin cambios de lógica: `sendHourlyDigests` consulta **todos** los avisos con
+`emailedAt = null`, no una ventana de una hora, así que una pasada diaria no
+pierde actividad; el bucket horario solo se usa como clave de idempotencia. Se
+actualizaron los comentarios y el microcopy que decían «por hora» (handler del
+cron, `lib/community/email.ts`, plantilla del correo, `lib/features.ts`, perfil
+de miembro, panel de comunidad y `.env.example`), además de una nota en el
+informe de Fase 2 y la descripción del PR. Nombres de funciones y pruebas
+intactos: `tsc` 0, `npm test` 362/362, `build` OK.
+
+---
+
 ## 6. Límites conocidos
 
 1. **Feed sin captura nueva**: las capturas de Fase 2 ya muestran feed, publicación, invitación y perfil; el doble de QA para esta entrega no incluye publicaciones. El feed real no cambió de lógica.

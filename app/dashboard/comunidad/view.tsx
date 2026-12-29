@@ -267,7 +267,7 @@ export default async function ComunidadDashboardPage() {
       <p className="flex items-start gap-2 rounded-[22px] border border-dk-linea bg-white/60 px-5 py-4 text-[12px] leading-relaxed text-dk-humo">
         <BellRing size={15} className="mt-0.5 shrink-0 text-dk-oro-tinta" aria-hidden="true" />
         Los avisos de moderación a la autora son transaccionales: salen aunque tenga apagados los
-        correos de actividad. Los de actividad se agrupan por hora desde
+        correos de actividad. Los de actividad se agrupan una vez al día desde
         <code className="mx-1 rounded bg-dk-arena px-1.5 py-0.5 text-[11px]">cron/community-digest</code>.
       </p>
     </div>

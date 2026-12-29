@@ -4,9 +4,9 @@
  * Dos tipos de correo, con reglas distintas a propósito:
  *
  * 1. **Actividad social** («respondieron a tu publicación», reacciones,
- *    ingresos a grupo): se agrupa **por hora** y respeta el opt-in
+ *    ingresos a grupo): se agrupa **una vez al día** y respeta el opt-in
  *    `MemberProfile.emailActivityOptIn` (apagado por defecto). Un correo por
- *    persona y hora, nunca uno por cada interacción.
+ *    persona y pasada del cron, nunca uno por cada interacción.
  * 2. **Aviso de moderación**: es transaccional (la clienta necesita saber qué
  *    pasó con su contenido y cómo apelar), se envía de inmediato y no depende
  *    del opt-in. Jamás incluye datos de quien reportó.
@@ -181,7 +181,7 @@ async function deliver(
 
 /**
  * Entrega los correos pendientes cuya hora de reintento ya llegó. Llamado por
- * el cron horario después de generar los resúmenes y también por los envíos
+ * el cron diario después de generar los resúmenes y también por los envíos
  * inmediatos de moderación.
  */
 export async function flushOutbox(
@@ -314,12 +314,16 @@ export interface DigestResult {
 }
 
 /**
- * Resumen horario de actividad social. Un correo por persona y hora:
+ * Resumen diario de actividad social. Un correo por persona y pasada del cron:
  *
- * - Solo avisos `emailedAt = null` creados antes de `now` (el cron corre al
- *   inicio de cada hora).
+ * - Solo avisos `emailedAt = null` creados antes de `now`. La consulta **no**
+ *   se limita a la última hora: si el cron se salta un día, la siguiente pasada
+ *   recoge lo pendiente y nada se queda sin avisar. El plan Hobby de Vercel solo
+ *   permite crons diarios (`0 12 * * *`).
  * - Solo se envía si queda algo después del opt-in.
- * - La clave `digest:<cliente>:<hora>` impide duplicados si el cron se repite.
+ * - La clave `digest:<cliente>:<hora>` sigue usando la hora en curso como marca
+ *   de idempotencia: impide duplicados si el cron se repite dentro de la misma
+ *   hora, aunque el envío sea diario.
  */
 export async function sendHourlyDigests(
   db?: CommunityDb,
@@ -407,7 +411,7 @@ export async function sendHourlyDigests(
     notifications += items.length;
 
     if (!queued) {
-      // Ya existía el resumen de esta hora: no se reenvía.
+      // Ya existía el resumen de esta pasada (misma hora): no se reenvía.
       continue;
     }
     const result = await sendQueuedNow(client, queued, { ...deps, now });
@@ -418,7 +422,7 @@ export async function sendHourlyDigests(
   return { digests, notifications, skipped, failed };
 }
 
-/** Punto de entrada del cron: resúmenes de la hora + reintentos pendientes. */
+/** Punto de entrada del cron: resúmenes pendientes + reintentos del buzón. */
 export async function runCommunityEmailCron(
   db?: CommunityDb,
   deps: EmailDeps = {},

@@ -22,7 +22,7 @@
  *   reportes y apelaciones. Apagado deja todo el contenido en `PUBLISHED`.
  * - `FEATURE_DK_GROUPS` (Fase 2): grupos de feed (`CommunityGroup`).
  * - `FEATURE_DK_NOTIFICATIONS` (Fase 2): avisos en la plataforma y correos
- *   agrupados por hora.
+ *   agrupados una vez al día.
  * - `FEATURE_DK_MEDIA` (Fase 2): subida de imágenes a Vercel Blob.
  * - `FEATURE_DK_ACADEMIA` (Fase 3): cursos y lecciones.
  * - `FEATURE_DK_COZY_RAG` (Fase 3): asistente Cozy con recuperación.

@@ -28,9 +28,9 @@ const LABELS: Record<string, string> = {
 };
 
 /**
- * Resumen horario de actividad de la comunidad (Apéndice §4).
+ * Resumen diario de actividad de la comunidad (Apéndice §4).
  *
- * Un solo correo por persona y hora: nada de un aviso por cada interacción.
+ * Un solo correo por persona y pasada del cron: nada de un aviso por cada interacción.
  * Solo se envía si `MemberProfile.emailActivityOptIn` está encendido, y el
  * enlace de preferencias permite apagarlo sin entrar a la base.
  */
