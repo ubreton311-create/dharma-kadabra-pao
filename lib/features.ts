@@ -26,6 +26,9 @@
  * - `FEATURE_DK_MEDIA` (Fase 2): subida de imágenes a Vercel Blob.
  * - `FEATURE_DK_ACADEMIA` (Fase 3): cursos y lecciones.
  * - `FEATURE_DK_COZY_RAG` (Fase 3): asistente Cozy con recuperación.
+ * - `FEATURE_DK_JOURNAL` (Fase lógica PR C): bitácora privada persistida en
+ *   BD (`JournalEntry`) en `/mi-cuenta/bitacora` y `/api/journal/*`. Apagado,
+ *   la bitácora sigue en el dispositivo como en la fase visual.
  * - `FEATURE_DK_CIRCLES` (Fase lógica PR B): círculos con datos reales de BD
  *   (`Circle` y familia) en `/mi-cuenta/comunidad/circulos` y `/api/circles/*`.
  *   Apagado, la página muestra el catálogo editorial de la fase visual y las
@@ -52,6 +55,7 @@ export type FeatureKey =
   | "FEATURE_DK_ACADEMIA"
   | "FEATURE_DK_COZY_RAG"
   | "FEATURE_DK_CIRCLES"
+  | "FEATURE_DK_JOURNAL"
   | "FEATURE_DK_HOLISTIC_LANDING";
 
 /** Todos los flags conocidos, en el orden en que se documentan. */
@@ -65,6 +69,7 @@ export const FEATURE_KEYS: readonly FeatureKey[] = [
   "FEATURE_DK_ACADEMIA",
   "FEATURE_DK_COZY_RAG",
   "FEATURE_DK_CIRCLES",
+  "FEATURE_DK_JOURNAL",
   "FEATURE_DK_HOLISTIC_LANDING",
 ] as const;
 

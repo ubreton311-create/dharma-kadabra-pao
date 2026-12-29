@@ -17,7 +17,8 @@
     "test": "node --test tests/*.test.mjs",
     "clean": "node scripts/clean.mjs",
     "seed:waitlist": "node scripts/seed-waitlist.mjs",
-    "seed:circles": "node scripts/seed-circles.mjs"
+    "seed:circles": "node scripts/seed-circles.mjs",
+    "seed:academia": "node scripts/seed-academia.mjs"
   },
   "dependencies": {
     "@fullcalendar/core": "^6.1.19",
