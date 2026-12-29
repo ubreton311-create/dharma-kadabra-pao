@@ -36,6 +36,11 @@ Con el flag apagado:
 > la variable en Vercel, haz **Redeploy** para que la banda de Home y la ruta
 > queden sincronizadas.
 
+Para revisar sin tocar producción, la variable está definida **solo en el
+entorno Preview** de Vercel (`FEATURE_DK_HOLISTIC_LANDING=true`). Cada
+despliegue de preview la toma al construir; Production sigue apagada hasta el
+visto bueno.
+
 La banda de Home vive en `components/dk/holistic-invite.tsx` y se inserta entre
 el hero y la franja lunar **solo** con el flag encendido (`app/page.tsx`). Home
 Génesis no se reescribió.
