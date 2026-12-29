@@ -120,6 +120,7 @@ export function AccountPanel({
   membershipUntil,
   canPay,
   paidNotice,
+  communityEnabled = false,
 }: {
   customer: { name: string; email: string };
   initialAppointments: Appointment[];
@@ -129,6 +130,8 @@ export function AccountPanel({
   canPay: boolean;
   /** Vuelve de pagar en Stripe; la confirmación puede tardar unos segundos. */
   paidNotice: boolean;
+  /** Fase 1 Comunidad 2027: `COMMUNITY_ENABLED` resuelto en el servidor. */
+  communityEnabled?: boolean;
 }) {
   const [appointments, setAppointments] = useState<Appointment[]>(initialAppointments);
   const [canceled, setCanceled] = useState<Record<string, boolean>>({});
@@ -259,6 +262,49 @@ export function AccountPanel({
           {feedback}
         </p>
       ) : null}
+
+      {/* Fase 1 · Comunidad 2027: accesos directos (extensión aditiva). */}
+      <section aria-label="Tu cuenta" className="mb-10 grid gap-3 sm:grid-cols-2">
+        {communityEnabled ? (
+          <Link
+            href="/mi-cuenta/perfil"
+            className="group rounded-[22px] border border-dk-linea bg-white/60 px-5 py-5 transition hover:border-dk-oro"
+          >
+            <p className="text-[10px] font-semibold uppercase tracking-[.2em] text-dk-oro-tinta">Comunidad</p>
+            <h2 className="mt-1 font-serif text-xl text-dk-cafe">Tu perfil</h2>
+            <p className="mt-1 text-[13px] leading-relaxed text-dk-humo">
+              Nombre visible, bio, intereses y visibilidad en la comunidad privada.
+            </p>
+            <span className="mt-3 inline-block text-[12px] font-semibold text-dk-oro-tinta underline underline-offset-4 group-hover:no-underline">
+              Editar mi perfil →
+            </span>
+          </Link>
+        ) : (
+          <div className="rounded-[22px] border border-dk-linea bg-white/40 px-5 py-5">
+            <p className="text-[10px] font-semibold uppercase tracking-[.2em] text-dk-oro-tinta">Comunidad</p>
+            <h2 className="mt-1 font-serif text-xl text-dk-cafe">Tu perfil</h2>
+            <p className="mt-1 text-[13px] leading-relaxed text-dk-humo">
+              La comunidad privada está en preparación. Muy pronto podrás completar tu perfil extendido.
+            </p>
+          </div>
+        )}
+
+        <Link
+          href="/mi-cuenta/membresia"
+          className="group rounded-[22px] border border-dk-linea bg-white/60 px-5 py-5 transition hover:border-dk-oro"
+        >
+          <p className="text-[10px] font-semibold uppercase tracking-[.2em] text-dk-oro-tinta">Membresía anual</p>
+          <h2 className="mt-1 font-serif text-xl text-dk-cafe">Tu membresía</h2>
+          <p className="mt-1 text-[13px] leading-relaxed text-dk-humo">
+            {membershipUntil
+              ? `Activa hasta el ${new Intl.DateTimeFormat("es-MX", { dateStyle: "long", timeZone: EDITORIAL_AGENDA_TIME_ZONE }).format(new Date(membershipUntil))}.`
+              : "Estado de tu membresía y los accesos que incluye."}
+          </p>
+          <span className="mt-3 inline-block text-[12px] font-semibold text-dk-oro-tinta underline underline-offset-4 group-hover:no-underline">
+            Ver mi membresía →
+          </span>
+        </Link>
+      </section>
 
       {error ? (
         <ErrorState message={error.error} code={error.code} onRetry={() => void load()} />

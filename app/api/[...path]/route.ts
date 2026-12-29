@@ -11,6 +11,9 @@ import * as collaborators from "../collaborators/handler";
 import * as cozy from "../cozy/handler";
 import * as memberships from "../memberships/handler";
 import * as membershipById from "../memberships/[id]/handler";
+import * as meEntitlements from "../me/entitlements/handler";
+import * as memberProfile from "../mi-cuenta/perfil/handler";
+import * as memberAvatar from "../mi-cuenta/perfil/avatar/handler";
 import * as notifications from "../cron/notifications/handler";
 import * as customerAuth from "../customer-auth/handler";
 import * as events from "../events/handler";
@@ -60,6 +63,9 @@ const routeHandlers: Record<string, HandlerGroup> = {
   events: { GET: events.GET, POST: events.POST },
   memberships: { POST: memberships.POST },
   "memberships/[id]": { PATCH: membershipById.PATCH },
+  "me/entitlements": { GET: meEntitlements.GET },
+  "mi-cuenta/perfil": { GET: memberProfile.GET, PUT: memberProfile.PUT },
+  "mi-cuenta/perfil/avatar": { POST: memberAvatar.POST },
   "pos/checkout": { POST: checkout.POST },
   products: {
     GET: products.GET,

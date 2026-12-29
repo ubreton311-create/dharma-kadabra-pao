@@ -1,0 +1,128 @@
+/**
+ * Entitlements · Fase 1 del programa Comunidad 2027.
+ *
+ * Una capacidad (`Entitlement.key`) se concede por plan: la tabla
+ * `PlanEntitlement` mapea `Membership.plan` → claves. La regla es estricta:
+ *
+ * - Sin membresía, o con la membresía `PENDING`/`CANCELED`, no hay nada.
+ * - Una membresía `ACTIVE` cuyo `endsAt` ya pasó está vencida («EXPIRED» es
+ *   un estado calculado, no se guarda — ver `membershipState`), y tampoco
+ *   concede nada.
+ * - Solo una membresía vigente (`membershipState(...) === "ACTIVE"`) abre
+ *   las claves mapeadas para su plan.
+ *
+ * Este módulo es una utilidad de servidor: se llama desde route handlers y
+ * server components. No reemplaza el middleware ni el RBAC existentes.
+ * Ante un fallo de base de datos se cierra en falso (sin capacidades),
+ * igual que la página de cuenta trata la membresía ilegible.
+ */
+import { MEMBERSHIP, membershipState } from "./data/membership";
+import { prisma } from "./prisma";
+
+/** Claves iniciales del catálogo. Sin free tier por ahora: eso es fase 2. */
+export const ENTITLEMENT_KEYS = [
+  "COMMUNITY_ACCESS",
+  "ACADEMIA_ACCESS",
+  "COZY_MEMORY",
+  "JOURNAL_PRIVATE",
+] as const;
+
+export type EntitlementKey = (typeof ENTITLEMENT_KEYS)[number];
+
+const ENTITLEMENT_KEY_SET: ReadonlySet<string> = new Set(ENTITLEMENT_KEYS);
+
+/** Catálogo que siembra `seedEntitlementCatalog` (tabla `Entitlement`). */
+export const ENTITLEMENT_CATALOG: ReadonlyArray<{ key: EntitlementKey; description: string }> = [
+  { key: "COMMUNITY_ACCESS", description: "Acceso a la comunidad privada de Dharma Kadabra" },
+  { key: "ACADEMIA_ACCESS", description: "Acceso a la Academia: cursos y lecciones" },
+  { key: "COZY_MEMORY", description: "Memoria extendida de Cozy entre conversaciones" },
+  { key: "JOURNAL_PRIVATE", description: "Diario privado de la clienta" },
+];
+
+/**
+ * Mapeo plan → capacidades que debe contener `PlanEntitlement` al sembrar.
+ *
+ * Hoy el plan guardado en `Membership.plan` es `MEMBERSHIP.id`
+ * ("camino-completo"); el blueprint nombra el plan anual como "TITAN_ANUAL".
+ * Se siembran ambos para que los dos nombres abran lo mismo y un renombre
+ * futuro no deje a las clientas sin acceso. La lectura nunca usa esta
+ * constante: manda la tabla `PlanEntitlement` en la base.
+ */
+export const PLAN_ENTITLEMENT_SEED: Readonly<Record<string, ReadonlyArray<EntitlementKey>>> = {
+  [MEMBERSHIP.id]: ENTITLEMENT_KEYS,
+  TITAN_ANUAL: ENTITLEMENT_KEYS,
+};
+
+/**
+ * Siembra idempotente del catálogo (`Entitlement`) y del mapeo por plan
+ * (`PlanEntitlement`). La corre el operador tras `npm run db:push` con
+ * `npm run seed:entitlements`; nunca se ejecuta sola en una petición.
+ */
+export async function seedEntitlementCatalog(db = prisma) {
+  for (const item of ENTITLEMENT_CATALOG) {
+    await db.entitlement.upsert({
+      where: { key: item.key },
+      create: { key: item.key, description: item.description },
+      update: { description: item.description },
+    });
+  }
+  for (const [planKey, keys] of Object.entries(PLAN_ENTITLEMENT_SEED)) {
+    for (const entitlementKey of keys) {
+      await db.planEntitlement.upsert({
+        where: { planKey_entitlementKey: { planKey, entitlementKey } },
+        create: { planKey, entitlementKey },
+        update: {},
+      });
+    }
+  }
+}
+
+/**
+ * Capacidades vigentes de una clienta (`Customer.id`, la misma identidad
+ * que usa `Membership`), en el orden del catálogo. Devuelve `[]` si no
+ * tiene membresía vigente o si su plan no mapea ninguna clave.
+ */
+export async function listEntitlements(
+  customerId: string,
+  now: Date = new Date(),
+): Promise<EntitlementKey[]> {
+  if (!customerId) return [];
+
+  let granted: string[];
+  try {
+    const memberships = await prisma.membership.findMany({
+      where: { customerId, status: "ACTIVE" },
+      select: { plan: true, status: true, endsAt: true },
+    });
+    const activePlans = [
+      ...new Set(
+        memberships
+          .filter((membership) => membershipState(membership, now) === "ACTIVE")
+          .map((membership) => membership.plan),
+      ),
+    ];
+    if (activePlans.length === 0) return [];
+
+    const rows = await prisma.planEntitlement.findMany({
+      where: { planKey: { in: activePlans } },
+      select: { entitlementKey: true },
+    });
+    granted = rows.map((row) => row.entitlementKey);
+  } catch (error) {
+    console.error("[entitlements] No se pudieron leer las capacidades:", error);
+    return [];
+  }
+
+  const grantedSet = new Set(granted);
+  return ENTITLEMENT_KEYS.filter((key) => grantedSet.has(key));
+}
+
+/** `true` solo si la clienta tiene membresía vigente con la clave mapeada. */
+export async function canAccess(
+  customerId: string,
+  entitlementKey: EntitlementKey,
+  now: Date = new Date(),
+): Promise<boolean> {
+  if (!customerId || !ENTITLEMENT_KEY_SET.has(entitlementKey)) return false;
+  return (await listEntitlements(customerId, now)).includes(entitlementKey);
+}
