@@ -145,7 +145,9 @@ export default async function MiCuentaPage({
             <p className="mt-3 max-w-[56ch] text-[14px] leading-[1.75] text-dk-humo">
               {membershipActive
                 ? "Tu membresía está al día. Aquí tienes el círculo, las prácticas y tus sesiones; si algo no está donde lo esperabas, escríbenos."
-                : "Tu cuenta está lista. La comunidad y la Academia se abren con la membresía; abajo puedes ver el estado y los siguientes pasos."}
+                : FEATURES.FEATURE_DK_OPEN_BETA
+                  ? "Modo beta abierto activo: con tu sesión puedes entrar a la comunidad, los círculos, la Academia, la bitácora y Cozy. Aquí tienes el círculo, las prácticas y tus sesiones."
+                  : "Tu cuenta está lista. La comunidad y la Academia se abren con la membresía; abajo puedes ver el estado y los siguientes pasos."}
             </p>
             <div className="mt-5 flex flex-wrap gap-2.5">
               <MemberLink href={FEATURES.FEATURE_DK_COMMUNITY ? "/mi-cuenta/comunidad" : "/mi-cuenta/membresia"} variant="gold">
@@ -154,6 +156,11 @@ export default async function MiCuentaPage({
               <MemberLink href="/mi-cuenta/bitacora" variant="ghost">
                 Escribir en la bitácora
               </MemberLink>
+              {FEATURES.FEATURE_DK_HOLISTIC_LANDING ? (
+                <MemberLink href="/red-holistica" variant="ghost">
+                  Ver la Red Social Holística
+                </MemberLink>
+              ) : null}
             </div>
           </header>
 
