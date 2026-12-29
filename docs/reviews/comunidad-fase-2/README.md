@@ -238,6 +238,65 @@ CRON_SECRET=<aleatorio>      # autoriza /api/cron/community-digest
 
 ---
 
+## 7 bis. `seed:community` · cómo saber qué está sembrado
+
+El seed es **idempotente**: reconoce cada publicación por autora + texto y cada
+grupo por su `slug`. Por eso un segundo run informa «0 nuevas» cuando el
+contenido ya estaba; no es un fallo ni un permiso que falte. A partir de ahora el
+script lo dice con números:
+
+```bash
+npm run seed:community                     # siembra lo que falte
+npm run seed:community -- --report         # solo lee: base, autora, inventario y qué haría
+npm run seed:community -- --reset --yes    # borra SOLO lo que creó este seed y vuelve a sembrar
+```
+
+Qué imprime cada modo:
+
+- `base: <host>/<db>` — contra qué base está hablando (la confusión habitual es
+  estar mirando otra).
+- `autora: Nombre <correo> · id …` — la `Customer` que publica.
+- `inventario previo: 5/5 publicaciones de bienvenida · 3/3 grupos · 3/3 aperturas de grupo`.
+- `creadas: 0 publicaciones de bienvenida · 0 grupos nuevos con 0 publicaciones de apertura`
+  seguido de «nada que hacer: el contenido de apertura ya estaba sembrado».
+
+`--reset` solo borra las filas de este seed (los cinco textos de bienvenida, las
+tres aperturas y los grupos `circulo-de-luna`, `runas-del-dia`,
+`primeros-pasos` **si quedaron sin publicaciones y sin miembros**). Nunca toca
+publicaciones de clientas ni grupos con conversación. Exige `--yes`.
+
+**El seed no mira los flags.** Siembra con `FEATURE_DK_*` apagado; lo que no
+hace es dar acceso. Para ver el contenido en la app hacen falta las tres cosas:
+
+1. `FEATURE_DK_COMMUNITY=true` (y, si se quiere el filtro previo, `FEATURE_DK_MODERATION=true`).
+2. Sesión de clienta con la cuenta sembrada (`PAOLA_EMAIL` debe ser una
+   **`Customer`**; el correo de una `User` del equipo no sirve).
+3. Membresía vigente con `COMMUNITY_ACCESS` — se otorga a mano en
+   `/dashboard/membresias` («Alta manual»), que es lo que convierte el correo en
+   miembro activo.
+
+Comprobación sin tocar nada (SQL de solo lectura):
+
+```sql
+-- Muro general y aperturas por grupo
+SELECT count(*) FILTER (WHERE "groupId" IS NULL)     AS muro,
+       count(*) FILTER (WHERE "groupId" IS NOT NULL) AS en_grupos
+FROM "Post" WHERE status = 'PUBLISHED';
+
+SELECT slug, name FROM "CommunityGroup" ORDER BY name;
+
+-- La cuenta que siembra y si tiene acceso
+SELECT c.email, c.name, m.status, m."endsAt"
+FROM "Customer" c
+LEFT JOIN "Membership" m ON m."customerId" = c.id
+WHERE lower(c.email) = lower('admin@dharmakadabra.com');
+```
+
+Si el inventario dice 5/5 y 3/3 y aun así no se ve nada, el problema no es el
+seed: es flag, sesión o membresía (los tres puntos de arriba).
+
+---
+
 ## 8. Límites conocidos (siguiente iteración / Fase 3)
 
 - **Panel de moderación**: la API (`queue`, `decision`, `appeals`) y los permisos
