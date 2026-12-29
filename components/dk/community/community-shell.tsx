@@ -33,10 +33,16 @@ export function CommunityShell({
   title,
   subtitle,
   action,
+  tabs = true,
 }: {
   children: ReactNode;
   active?: string;
   unread?: number;
+  /**
+   * Con la comunidad todavía cerrada (flag apagado) la sub-navegación no tiene
+   * destino: `Grupos` volvería al hub. Ahí se apaga.
+   */
+  tabs?: boolean;
   eyebrow?: string;
   title: ReactNode;
   subtitle?: ReactNode;
@@ -51,26 +57,28 @@ export function CommunityShell({
         </div>
 
         {/* Sub-navegación de la comunidad: feed, grupos y círculos. */}
-        <nav
-          aria-label="Secciones de la comunidad"
-          className="mb-6 flex flex-wrap items-center gap-1 rounded-full border border-dk-linea bg-white/60 p-1"
-        >
-          {NAV.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={active === item.href ? "page" : undefined}
-              className={cls(
-                "rounded-full px-4 py-2 text-[10px] font-semibold uppercase tracking-[.16em] transition",
-                active === item.href
-                  ? "bg-dk-oro text-dk-cafe"
-                  : "text-dk-humo hover:text-dk-oro-tinta",
-              )}
-            >
-              {item.label}
-            </Link>
-          ))}
-        </nav>
+        {tabs ? (
+          <nav
+            aria-label="Secciones de la comunidad"
+            className="mb-6 flex flex-wrap items-center gap-1 rounded-full border border-dk-linea bg-white/60 p-1"
+          >
+            {NAV.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active === item.href ? "page" : undefined}
+                className={cls(
+                  "rounded-full px-4 py-2 text-[10px] font-semibold uppercase tracking-[.16em] transition",
+                  active === item.href
+                    ? "bg-dk-oro text-dk-cafe"
+                    : "text-dk-humo hover:text-dk-oro-tinta",
+                )}
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+        ) : null}
 
         <header className="mb-8 mt-7 flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -78,9 +86,13 @@ export function CommunityShell({
               <span aria-hidden="true" className="h-px w-7 bg-dk-oro" />
               {eyebrow}
             </p>
-            <h1 className="font-serif text-[clamp(2rem,4vw,3.2rem)] leading-tight text-dk-cafe">{title}</h1>
+            <h1 className="font-serif text-[clamp(2rem,4vw,3.2rem)] leading-tight text-dk-cafe">
+              {title}
+            </h1>
             {subtitle ? (
-              <p className="mt-3 max-w-[56ch] text-[14px] leading-[1.75] text-dk-humo">{subtitle}</p>
+              <p className="mt-3 max-w-[56ch] text-[14px] leading-[1.75] text-dk-humo">
+                {subtitle}
+              </p>
             ) : null}
           </div>
           {action}
@@ -105,7 +117,9 @@ export function CommunityNotice({
   return (
     <div className="rounded-[26px] border border-dk-linea bg-white/70 px-6 py-10 text-center">
       <p className="font-serif text-2xl text-dk-cafe">{title}</p>
-      <p className="mx-auto mt-3 max-w-[46ch] text-[14px] leading-[1.75] text-dk-humo">{body}</p>
+      <p className="mx-auto mt-3 max-w-[46ch] text-[14px] leading-[1.75] text-dk-humo">
+        {body}
+      </p>
       {action ? <div className="mt-6 flex justify-center">{action}</div> : null}
     </div>
   );

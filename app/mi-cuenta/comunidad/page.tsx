@@ -3,7 +3,8 @@
  *
  * Ruta privada: detrás de `FEATURE_DK_COMMUNITY`, sesión de clienta y
  * `COMMUNITY_ACCESS` (ver `lib/community/access.ts`). No hay versión pública:
- * con el flag apagado la ruta ni siquiera existe para nadie.
+ * con el flag apagado se explica que el círculo abre con la membresía, en vez
+ * de devolver al hub (desde el menú eso parecía un enlace roto).
  *
  * La primera página se pinta en el servidor; `FeedView` se encarga de publicar,
  * reaccionar y pedir «Ver más» sin recargar.
@@ -12,12 +13,20 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteHeader } from "@/components/dk/site-header";
 import { SiteFooter } from "@/components/dk/site-footer";
+import { CommunityClosed } from "@/components/dk/community/community-closed";
 import { CommunityDenied } from "@/components/dk/community/community-denied";
-import { CommunityNotice, CommunityShell } from "@/components/dk/community/community-shell";
+import {
+  CommunityNotice,
+  CommunityShell,
+} from "@/components/dk/community/community-shell";
 import { FeedView } from "@/components/dk/community/feed-view";
 import { DkToastProvider } from "@/components/dk/ui";
-import { guardCommunityPage } from "@/lib/community/page-guard";
-import { loadFeed, loadGroups, loadNotifications } from "@/lib/community/page-data";
+import { guardCommunityFeed } from "@/lib/community/page-guard";
+import {
+  loadFeed,
+  loadGroups,
+  loadNotifications,
+} from "@/lib/community/page-data";
 import { pageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
@@ -30,14 +39,43 @@ export const metadata: Metadata = pageMetadata({
 });
 
 export default async function ComunidadPage() {
-  const guard = await guardCommunityPage("/mi-cuenta/comunidad");
+  const guard = await guardCommunityFeed("/mi-cuenta/comunidad");
+
+  if (guard.kind === "feature-off") {
+    return (
+      <DkToastProvider>
+        <SiteHeader />
+        <main className="bg-dk-crema text-dk-cafe">
+          <CommunityShell
+            tabs={false}
+            title={
+              <>
+                El círculo{" "}
+                <em className="italic text-dk-oro-tinta">privado.</em>
+              </>
+            }
+          >
+            <CommunityClosed />
+          </CommunityShell>
+        </main>
+        <SiteFooter />
+      </DkToastProvider>
+    );
+  }
 
   if (guard.kind === "no-membership") {
     return (
       <DkToastProvider>
         <SiteHeader />
         <main className="bg-dk-crema text-dk-cafe">
-          <CommunityShell title={<>El círculo <em className="italic text-dk-oro-tinta">privado.</em></>}>
+          <CommunityShell
+            title={
+              <>
+                El círculo{" "}
+                <em className="italic text-dk-oro-tinta">privado.</em>
+              </>
+            }
+          >
             <CommunityDenied />
           </CommunityShell>
         </main>
@@ -61,7 +99,11 @@ export default async function ComunidadPage() {
         <CommunityShell
           active="/mi-cuenta/comunidad"
           unread={notifications.data.unread}
-          title={<>Tu <em className="italic text-dk-oro-tinta">círculo.</em></>}
+          title={
+            <>
+              Tu <em className="italic text-dk-oro-tinta">círculo.</em>
+            </>
+          }
           subtitle="Lo que comparten las clientas de la comunidad. Todo queda entre nosotras: nada de esto se publica fuera de tu cuenta."
         >
           {feed.failed ? (
@@ -84,7 +126,9 @@ export default async function ComunidadPage() {
                           className="inline-flex min-h-[38px] items-center rounded-full border border-dk-linea bg-white/70 px-4 text-[12px] font-semibold text-dk-cafe transition hover:border-dk-oro"
                         >
                           {group.name}
-                          <span className="ml-2 text-[11px] text-dk-humo/80">{group.memberCount}</span>
+                          <span className="ml-2 text-[11px] text-dk-humo/80">
+                            {group.memberCount}
+                          </span>
                         </Link>
                       </li>
                     ))}
