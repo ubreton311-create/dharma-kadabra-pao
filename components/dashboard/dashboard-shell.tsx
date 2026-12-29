@@ -21,12 +21,15 @@ export function DashboardShell({
   currentRole,
   isRealAdmin,
   homeHref,
+  holisticEnabled = false,
   children,
 }: {
   staffName: string;
   currentRole: Role;
   isRealAdmin: boolean;
   homeHref: string;
+  /** `FEATURE_DK_HOLISTIC_LANDING` resuelto en el servidor (layout). */
+  holisticEnabled?: boolean;
   children: ReactNode;
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -99,7 +102,29 @@ export function DashboardShell({
           isRealAdmin={isRealAdmin}
           onMenuClick={() => setSidebarOpen(true)}
         />
-        <main className="px-4 py-6 pb-24 sm:px-6 lg:px-8 lg:py-8 lg:pb-10">{children}</main>
+        <main className="px-4 py-6 pb-24 sm:px-6 lg:px-8 lg:py-8 lg:pb-10">
+          {/* Acceso directo a la red social desde cualquier panel (PR visual
+              de reunión): sin pasar por el menú, para ADMIN/ENGINEER/COLLABORATOR. */}
+          <nav aria-label="Accesos rápidos a la red social" className="mb-5 flex flex-wrap gap-2">
+            {holisticEnabled ? (
+              <Link
+                href="/red-holistica"
+                className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-dk-oro bg-dk-oro px-4 text-[11px] font-semibold uppercase tracking-[.14em] text-dk-cafe shadow-sm transition hover:brightness-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dk-oro-tinta"
+              >
+                Ver Red Social Holística
+                <span aria-hidden="true" className="normal-case tracking-normal">(/red-holistica) →</span>
+              </Link>
+            ) : null}
+            <Link
+              href="/mi-cuenta"
+              className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-dk-linea bg-white/80 px-4 text-[11px] font-semibold uppercase tracking-[.14em] text-dk-cafe transition hover:border-dk-oro hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dk-oro-tinta"
+            >
+              Ver espacio de miembro
+              <span aria-hidden="true" className="normal-case tracking-normal">(/mi-cuenta) →</span>
+            </Link>
+          </nav>
+          {children}
+        </main>
       </div>
 
       {/* Acceso flotante al asistente Cozy del Dashboard (oculto si ya estamos en /dashboard/cozy) */}

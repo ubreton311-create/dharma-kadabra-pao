@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { DashboardShell } from "../../components/dashboard/dashboard-shell";
 import "./dashboard.css";
+import { featureEnabled } from "../../lib/features";
 import { DASHBOARD_HOME_BY_ROLE, ROLE_PREVIEW_COOKIE, getStaffPrincipal, parseRole, type Role } from "../../lib/rbac";
 
 /**
@@ -32,7 +33,13 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   const home = DASHBOARD_HOME_BY_ROLE[currentRole] ?? DASHBOARD_HOME_BY_ROLE[staff.role];
 
   return (
-    <DashboardShell staffName={staff.name} currentRole={currentRole} isRealAdmin={isRealAdmin} homeHref={home}>
+    <DashboardShell
+      staffName={staff.name}
+      currentRole={currentRole}
+      isRealAdmin={isRealAdmin}
+      homeHref={home}
+      holisticEnabled={featureEnabled("FEATURE_DK_HOLISTIC_LANDING")}
+    >
       {children}
     </DashboardShell>
   );
