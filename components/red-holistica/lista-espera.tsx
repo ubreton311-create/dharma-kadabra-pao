@@ -18,8 +18,7 @@
  */
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
-  anunciarIntencion,
-  ciudadesCatalogo,
+  ciudadesBase,
   config,
   copy,
   normalizar,
@@ -32,12 +31,6 @@ import { useSeleccion } from "./seleccion";
 import { Check } from "./simbolos";
 
 type Estado = "idle" | "enviando" | "ok" | "duplicado" | "temporal" | "error";
-
-const PAISES_SUGERIDOS = Array.from(new Set(ciudadesCatalogo.map((c) => c.pais)));
-
-const ZONAS_BASE = Array.from(
-  new Set(ciudadesCatalogo.map((c) => c.zonaHoraria).filter(Boolean) as string[]),
-).concat(["America/Mexico_City", "America/Tijuana", "America/Merida", "America/Santiago"]);
 
 export function ListaEspera({ endpoint = config.endpointWaitlist }: { endpoint?: string }) {
   const e = copy.espera;
@@ -81,7 +74,7 @@ export function ListaEspera({ endpoint = config.endpointWaitlist }: { endpoint?:
     if (String(datos.get("web") ?? "").trim() !== "") {
       setEstado("ok");
       form.reset();
-      setCiudad(""); setEstadoRegion(""); setPais(""); setZonaHoraria(""); setIntencion("");
+      setOtra(false);
       return;
     }
 
@@ -116,7 +109,6 @@ export function ListaEspera({ endpoint = config.endpointWaitlist }: { endpoint?:
       setEstado(
         cuerpo.duplicado ? "duplicado" : cuerpo.almacenamiento === "temporal" ? "temporal" : "ok",
       );
-      if (intencion) anunciarIntencion(intencion);
       form.reset();
       setOtra(false);
       setOtraTexto("");
@@ -133,7 +125,7 @@ export function ListaEspera({ endpoint = config.endpointWaitlist }: { endpoint?:
             <i aria-hidden="true" />
             {e.ceja}
           </p>
-          <h2 id="rh-h-lista" className="rh-serif rh-h2" tabIndex={-1}>
+          <h2 id="rh-h-lista" className="rh-serif rh-h2">
             {e.h2}
           </h2>
 
@@ -157,6 +149,7 @@ export function ListaEspera({ endpoint = config.endpointWaitlist }: { endpoint?:
           onSubmit={enviar}
           data-rv
           style={{ ["--d" as string]: "120ms" }}
+          noValidate={false}
         >
           {elegida && (
             <p className="rh-precarga">
@@ -180,7 +173,7 @@ export function ListaEspera({ endpoint = config.endpointWaitlist }: { endpoint?:
 
           <label>
             {e.campos.ciudad}
-            <input
+            <select
               name="ciudad"
               required={!otra}
               defaultValue=""
@@ -201,13 +194,11 @@ export function ListaEspera({ endpoint = config.endpointWaitlist }: { endpoint?:
                     ))}
                 </optgroup>
               ))}
-            </datalist>
-            <small className="rh-form-ayuda" id="rh-lista-ciudad-ayuda">
-              {e.campos.ciudadAyuda}
-            </small>
+              <option value="__otra">{e.campos.otra}</option>
+            </select>
           </label>
 
-          <div className="rh-form-fila">
+          {otra && (
             <label>
               {e.campos.otraCampo}
               <input
@@ -219,55 +210,11 @@ export function ListaEspera({ endpoint = config.endpointWaitlist }: { endpoint?:
                 onChange={(evento) => setOtraTexto(evento.currentTarget.value)}
               />
             </label>
-            <label>
-              {e.campos.pais}
-              <input
-                name="pais"
-                value={pais}
-                onChange={(evento) => setPais(evento.target.value)}
-                list="rh-lista-paises-sugeridos"
-                autoComplete="country-name"
-                maxLength={80}
-                placeholder="Ej. México"
-              />
-              <datalist id="rh-lista-paises-sugeridos">
-                {PAISES_SUGERIDOS.map((nombrePais) => (
-                  <option key={nombrePais} value={nombrePais} />
-                ))}
-              </datalist>
-            </label>
-          </div>
-
-          <label>
-            {e.campos.zonaHoraria}
-            <input
-              name="zonaHoraria"
-              value={zonaHoraria}
-              onChange={(evento) => setZonaHoraria(evento.target.value)}
-              list="rh-lista-zonas-sugeridas"
-              autoComplete="off"
-              maxLength={60}
-              placeholder="America/Tijuana"
-              aria-describedby="rh-lista-zona-ayuda"
-            />
-            <datalist id="rh-lista-zonas-sugeridas">
-              {zonasSugeridas.map((zona) => (
-                <option key={zona} value={zona} />
-              ))}
-            </datalist>
-            <small className="rh-form-ayuda" id="rh-lista-zona-ayuda">
-              {e.campos.zonaAyuda}
-            </small>
-          </label>
+          )}
 
           <label>
             {e.campos.intencion}
-            <select
-              name="intencion"
-              required
-              value={intencion}
-              onChange={(evento) => setIntencion(evento.target.value as Intencion | "")}
-            >
+            <select name="intencion" required defaultValue="">
               <option value="" disabled>
                 {e.campos.elige}
               </option>

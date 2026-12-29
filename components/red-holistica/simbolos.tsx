@@ -93,40 +93,6 @@ export function Mas({ size = 19, className }: Props) {
   );
 }
 
-export function Ubicacion({ size = 16, className }: Props) {
-  return (
-    <svg {...base(size)} className={className}>
-      <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 1 1 13 0c0 5.4-6.5 11-6.5 11z" />
-      <circle cx="12" cy="10" r="2.4" />
-    </svg>
-  );
-}
-
-export function Lupa({ size = 16, className }: Props) {
-  return (
-    <svg {...base(size)} className={className}>
-      <circle cx="10.5" cy="10.5" r="6" />
-      <path d="M15.2 15.2 20 20" />
-    </svg>
-  );
-}
-
-export function ChevronIzq({ size = 18, className }: Props) {
-  return (
-    <svg {...base(size)} className={className}>
-      <path d="M14.5 4.5 8 12l6.5 7.5" />
-    </svg>
-  );
-}
-
-export function ChevronDer({ size = 18, className }: Props) {
-  return (
-    <svg {...base(size)} className={className}>
-      <path d="M9.5 4.5 16 12l-6.5 7.5" />
-    </svg>
-  );
-}
-
 /** Rueda de la portada: geometría quieta, decorativa. */
 export function Rueda() {
   return (

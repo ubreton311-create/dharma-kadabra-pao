@@ -10,11 +10,11 @@
  * Además:
  *  - Reveal: `[data-rv]` recibe `.is-in` al entrar en pantalla. La clase
  *    `.rh-js` se añade al montar, así que **sin JS el contenido es visible**.
- *  - Navbar: recibe `.is-con-sombra` tras los primeros píxeles; su fondo
- *    crema opaco se mantiene legible sobre cualquier sección, oscura o clara.
+ *  - Scroll lateral anclado: `[data-hz]` (sección alta) mueve su
+ *    `[data-hz-pista]` con `translateX`. Solo ≥768px y sin reduced-motion; en
+ *    móvil el mapa es un carrusel nativo con snap y el scroll vertical nunca
+ *    queda atrapado.
  *
- * El mapa de ciudades ya no se ancla al scroll vertical: es un carrusel
- * nativo con snap (`mapa.tsx`) y nunca secuestra el scroll de la página.
  * Solo se animan `transform` y `opacity`. Nada de librerías.
  */
 import { useEffect } from "react";
@@ -25,11 +25,10 @@ export function ScrollFx() {
     if (!raiz) return undefined;
 
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const escritorio = window.matchMedia("(min-width: 768px)");
     const aplicarReduce = () => raiz.classList.toggle("rh-rm", reduce.matches);
     aplicarReduce();
     raiz.classList.add("rh-js");
-
-    const nav = raiz.querySelector<HTMLElement>(".rh-nav");
 
     /* ------------------------------- reveal ------------------------------- */
     const objetivos = Array.from(raiz.querySelectorAll<HTMLElement>("[data-rv]"));

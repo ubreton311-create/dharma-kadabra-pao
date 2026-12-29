@@ -34,19 +34,9 @@ const {
   registroHolisticoSchema,
 } = await import("../lib/holistica/waitlist.ts");
 
-const {
-  copy,
-  ciudadesBase,
-  ciudadesCatalogo,
-  config,
-  perfilesDemo,
-  UMBRAL_CIUDAD_ACTIVA,
-  buscarEnCatalogo,
-  estadoDeCiudad,
-  nodosRutaHero,
-  RUTA_HERO_IDS,
-  resolverCiudadTexto,
-} = await import("../components/red-holistica/landing-data.ts");
+const { copy, ciudadesBase, config, perfilesDemo } = await import(
+  "../components/red-holistica/landing-data.ts"
+);
 
 const VALIDO = {
   nombre: "Ana",
@@ -108,18 +98,6 @@ test("la nota de la fila lleva el origen y cabe en la columna", () => {
     intencion: "sanacion",
   });
   assert.ok(larga.length <= NOTA_MAX, "la nota no puede exceder la columna");
-});
-
-test("la nota añade estado, país y zona horaria solo cuando vienen", () => {
-  const nota = notaDeRegistro({
-    nombre: "Ana",
-    ciudad: "Rosarito",
-    intencion: "tribu",
-    estadoRegion: "Baja California",
-    pais: "México",
-    zonaHoraria: "America/Tijuana",
-  });
-  assert.equal(nota, "[red-holistica] Ana · Rosarito · tribu · Baja California · México · America/Tijuana");
 });
 
 test("el correo de los logs va enmascarado", () => {
@@ -242,91 +220,8 @@ test("el copy no inventa cifras y cubre las cuatro intenciones", () => {
   for (const nombre of ["Rosarito", "Ensenada", "Mérida", "Santiago", "Viña del Mar", "Lima"]) {
     assert.ok(nombres.includes(nombre), `falta ${nombre}`);
   }
-  // Semillas de la Ola 1 primero, Europa al final: el orden es la ruta comercial.
-  assert.equal(ciudadesCatalogo[0].nombre, "Tijuana");
-  assert.equal(ciudadesCatalogo[1].nombre, "Rosarito");
-  assert.equal(ciudadesCatalogo.at(-1).nombre, "Berlín");
   assert.equal(config.flag, "FEATURE_DK_HOLISTIC_LANDING");
   assert.equal(config.endpointWaitlist, "/api/waitlist");
-});
-
-
-test("la ruta del Hero conecta América con el Mundo en el orden editorial", () => {
-  assert.deepEqual(RUTA_HERO_IDS, ["tijuana", "cdmx", "bogota", "santiago", "buenos-aires", "miami", "madrid"]);
-  const nodos = nodosRutaHero();
-  assert.deepEqual(
-    nodos.map((n) => n.nombre),
-    ["Tijuana · Rosarito", "CDMX", "Bogotá", "Santiago de Chile", "Buenos Aires", "Miami", "Madrid", "Mundo"],
-  );
-});
-
-test("el buscador universal encuentra sin acentos y por país o región", () => {
-  assert.equal(buscarEnCatalogo("merida", ciudadesCatalogo)[0].nombre, "Mérida");
-  assert.equal(buscarEnCatalogo("ROSARITO", ciudadesCatalogo)[0].id, "rosarito");
-  assert.ok(buscarEnCatalogo("chile", ciudadesCatalogo).some((c) => c.id === "santiago"));
-  assert.ok(buscarEnCatalogo("baja california", ciudadesCatalogo).length >= 3);
-  assert.equal(buscarEnCatalogo("", ciudadesCatalogo).length, 25);
-  assert.equal(buscarEnCatalogo("atlantis", ciudadesCatalogo).length, 0);
-});
-
-test("resolverCiudadTexto reconoce el catálogo y crea ciudades en formación", () => {
-  const enCatalogo = resolverCiudadTexto("Santiago de Chile", ciudadesCatalogo);
-  assert.equal(enCatalogo.enCatalogo, true);
-  assert.equal(enCatalogo.idCatalogo, "santiago");
-  assert.equal(enCatalogo.zonaHoraria, "America/Santiago");
-
-  const libre = resolverCiudadTexto("Valparaíso, Chile", ciudadesCatalogo);
-  assert.equal(libre.enCatalogo, false);
-  assert.equal(libre.nombre, "Valparaíso");
-  assert.equal(libre.pais, "Chile");
-  assert.equal(libre.region, "latam");
-
-  const conComas = resolverCiudadTexto("Rosarito, México", ciudadesCatalogo);
-  assert.equal(conComas.enCatalogo, true);
-  assert.equal(conComas.idCatalogo, "rosarito");
-});
-
-test("el estado de ciudad es honesto: sin BD no hay cifras, con BD se publica la real", () => {
-  const sinDatos = estadoDeCiudad({ nombre: "Rosarito" });
-  assert.match(sinDatos.etiqueta, /Por confirmar/);
-  assert.match(sinDatos.detalle, /primeras en Rosarito/);
-  assert.equal(sinDatos.activa, false);
-
-  const enFormacion = estadoDeCiudad({ nombre: "Mérida", espera: 12 });
-  assert.match(enFormacion.etiqueta, /12 interesadas/);
-  assert.match(enFormacion.detalle, /Faltan 18/);
-
-  const activa = estadoDeCiudad({ nombre: "Tijuana", espera: UMBRAL_CIUDAD_ACTIVA });
-  assert.equal(activa.activa, true);
-  assert.equal(UMBRAL_CIUDAD_ACTIVA, 30);
-});
-
-test("el FAQ tiene las 6 preguntas completas, sin respuestas vacías", () => {
-  assert.equal(copy.faq.items.length, 6);
-  assert.deepEqual(
-    copy.faq.items.map(([pregunta]) => pregunta),
-    [
-      "¿Es una app de citas?",
-      "¿Es solo para mujeres?",
-      "¿Cómo cuidan la seguridad?",
-      "¿Qué pasa con mis datos?",
-      "¿En qué ciudades abren primero y cómo abren nuevas?",
-      "¿Ya tiene costo?",
-    ],
-  );
-  for (const [, respuesta] of copy.faq.items) assert.ok(respuesta.length > 80);
-  assert.match(copy.faq.items[4][1], /30 personas/);
-  assert.match(copy.faq.items[5][1], /Todavía no/);
-});
-
-test("el Hero declara buscador de ciudad, selector de intención y franja de confianza", () => {
-  assert.match(copy.hero.ciudadTitulo, /qué ciudad quieres conectar/i);
-  assert.ok(copy.hero.ciudadPlaceholder.includes("Rosarito"));
-  assert.ok(copy.hero.ciudadPlaceholder.includes("Santiago de Chile"));
-  assert.match(copy.hero.confianza, /apertura por ciudad y orden de registro/);
-  for (const intencion of ["amor", "tribu", "proposito", "sanacion"]) {
-    assert.ok(copy.intenciones[intencion].t.length > 3);
-  }
 });
 
 /* ------------------------------ reglas del código ------------------------- */

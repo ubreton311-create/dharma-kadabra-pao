@@ -42,7 +42,7 @@ export const registroHolisticoSchema = z.object({
   ciudad: z
     .string()
     .trim()
-    .min(2, "Escribe tu ciudad: puede ser cualquiera del mundo.")
+    .min(2, "Elige tu ciudad.")
     .max(80, "La ciudad no puede pasar de 80 caracteres."),
   /** Estado/región, país y zona horaria: opcionales, viajan solo a la nota. */
   estado: z.string().trim().max(60, "El estado no puede pasar de 60 caracteres.").optional().default(""),
@@ -118,9 +118,6 @@ export type RegistroTemporal = {
   correo: string;
   nombre: string;
   ciudad: string;
-  estadoRegion: string;
-  pais: string;
-  zonaHoraria: string;
   intencion: IntencionHolistica;
   creadoEn: string;
 };
@@ -139,9 +136,6 @@ function guardarEnMemoria(registro: RegistroHolistico): void {
     correo,
     nombre: registro.nombre,
     ciudad: registro.ciudad,
-    estadoRegion: registro.estadoRegion ?? "",
-    pais: registro.pais ?? "",
-    zonaHoraria: registro.zonaHoraria ?? "",
     intencion: registro.intencion,
     creadoEn: new Date().toISOString(),
   });

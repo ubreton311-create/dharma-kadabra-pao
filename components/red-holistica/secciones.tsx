@@ -20,7 +20,7 @@ export function Nav() {
   return (
     <header className="rh-nav">
       <Link className="rh-logo" href={config.hrefInicio} aria-label="Dharma Kadabra · ir al inicio del sitio">
-        <span>DHARMA</span> <span className="rh-logo-segunda">KADABRA</span>
+        <span>DHARMA</span> KADABRA
       </Link>
 
       <nav aria-label="Secciones de la red">

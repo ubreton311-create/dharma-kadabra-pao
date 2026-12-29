@@ -122,10 +122,10 @@ export const copy = {
     inicio: "Volver al inicio",
   },
   hero: {
-    ceja: "Red social holística · De América al mundo",
+    ceja: "Red social holística",
     h1a: "Encuentra a tu tribu consciente.",
     h1b: "En tu ciudad. En América. En el mundo.",
-    sub: "Una red social holística para el amor consciente, la amistad y la tribu, el propósito y la práctica. Conexiones por intención y compatibilidad real —valores, momento de vida y ciudad—, no por una foto.",
+    sub: "Una red social holística para el amor, la amistad, el propósito y la práctica. Conexiones por intención y compatibilidad real, no por una foto.",
     cta1: "Solicitar acceso anticipado",
     cta2: "Ver cómo funciona",
     scroll: "Desliza",
@@ -199,12 +199,12 @@ export const copy = {
     repetir: "Ver de nuevo",
   },
   mapa: {
-    ceja: "Expansión por olas",
+    ceja: "Expansión",
     h2: "De América al mundo",
-    guia: "Desliza para recorrer la ruta",
+    guia: "Sigue bajando",
     cierre: ["Empezamos en América.", "Vamos al mundo."],
     mundoT: "Mundo",
-    mundoD: "Cuando América florezca, abrimos nuevas ciudades a donde haya personas que quieran conectar con presencia. Tu ciudad también puede ser la primera parada.",
+    mundoD: "Cuando América florezca, abrimos nuevas ciudades a donde haya personas que quieran conectar con presencia.",
     etiquetas: { espera: "en lista de espera", circulos: "círculos activos" },
     nota: "Abrimos por ciudad y por orden de registro: una ciudad se activa al llegar al umbral de personas en lista o cuando hay una anfitriona local. Las cifras se publican solo cuando hay datos reales.",
     /** Se muestra solo cuando el mapa es un carrusel (móvil o reduced-motion). */
@@ -296,17 +296,11 @@ export const copy = {
       nombre: "Nombre",
       correo: "Correo",
       ciudad: "Ciudad",
-      estadoRegion: "Estado o región",
-      pais: "País",
-      zonaHoraria: "Zona horaria (IANA)",
-      zonaAyuda: "Ej. America/Tijuana, America/Merida, America/Santiago. Si no la sabes, déjala en blanco.",
-      ciudadAyuda: "Empieza a escribir: si tu ciudad ya está en la ruta la verás; si no, queda como ciudad en formación.",
       intencion: "Intención principal",
       elige: "Elige una opción",
       otra: "Otra ciudad",
       otraCampo: "¿Cuál?",
     },
-    desdeBusqueda: "Desde tu búsqueda en el Hero:",
     cta: "Quiero entrar a la red",
     enviando: "Enviando…",
     consentimiento: "Acepto el aviso de privacidad y que me contacten sobre mi acceso.",
@@ -461,112 +455,6 @@ export const rutaHero: { id: string; nombre: string; x: number; y: number; int: 
   { id: "madrid", nombre: "Madrid", x: 80, y: 32, int: ["amor", "proposito", "sanacion"] },
   { id: "mundo", nombre: "Mundo", x: 92, y: 12, int: ["amor", "tribu", "proposito", "sanacion"] },
 ];
-
-/** Alias histórico: el catálogo completo de ciudades semilla por olas. */
-export const ciudadesBase: Ciudad[] = ciudadesCatalogo;
-
-/**
- * Ruta editorial del Hero: el recorrido América → Mundo que se dibuja en la
- * constelación dorada. El orden comercial de apertura sigue siendo por olas.
- */
-export const RUTA_HERO_IDS = [
-  "tijuana",
-  "cdmx",
-  "bogota",
-  "santiago",
-  "buenos-aires",
-  "miami",
-  "madrid",
-] as const;
-
-export type NodoRutaHero = { id: string; nombre: string; pais: string };
-
-export function nodosRutaHero(catalogo: readonly Ciudad[] = ciudadesCatalogo): NodoRutaHero[] {
-  const porId = new Map(catalogo.map((ciudad) => [ciudad.id, ciudad]));
-  const primerNodo = porId.get("tijuana");
-  const nodos: NodoRutaHero[] = [];
-  if (primerNodo) nodos.push({ id: "tijuana-rosarito", nombre: "Tijuana · Rosarito", pais: primerNodo.pais });
-  for (const id of RUTA_HERO_IDS) {
-    if (id === "tijuana") continue;
-    const ciudad = porId.get(id);
-    if (ciudad) nodos.push({ id: ciudad.id, nombre: ciudad.nombre, pais: ciudad.pais });
-  }
-  nodos.push({ id: "mundo", nombre: "Mundo", pais: "Europa y más allá" });
-  return nodos;
-}
-
-/* -------------------- puente Hero → Mapa → Lista de espera -------------------- */
-
-export const CLAVE_CIUDAD_SESION = "rh-ciudad-visitada";
-export const CLAVE_INTENCION_SESION = "rh-intencion";
-export const EVENTO_CIUDAD = "rh-ciudad";
-export const EVENTO_INTENCION = "rh-intencion";
-
-/** Guarda la ciudad elegida en el Hero (solo en esta pestaña) y avisa al resto. */
-export function anunciarCiudadVisitada(visitada: CiudadVisitada): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.sessionStorage.setItem(CLAVE_CIUDAD_SESION, JSON.stringify(visitada));
-  } catch {
-    /* sesión no disponible: el evento en memoria sigue funcionando */
-  }
-  window.dispatchEvent(new CustomEvent(EVENTO_CIUDAD, { detail: visitada }));
-}
-
-export function anunciarIntencion(intencion: Intencion): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.sessionStorage.setItem(CLAVE_INTENCION_SESION, intencion);
-  } catch {
-    /* sin sesión: el evento basta en esta misma vista */
-  }
-  window.dispatchEvent(new CustomEvent(EVENTO_INTENCION, { detail: intencion }));
-}
-
-export function leerCiudadVisitadaGuardada(): CiudadVisitada | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const crudo = window.sessionStorage.getItem(CLAVE_CIUDAD_SESION);
-    if (!crudo) return null;
-    const datos = JSON.parse(crudo) as Partial<CiudadVisitada>;
-    if (!datos.nombre) return null;
-    return {
-      nombre: String(datos.nombre),
-      estadoRegion: String(datos.estadoRegion ?? ""),
-      pais: String(datos.pais ?? ""),
-      zonaHoraria: String(datos.zonaHoraria ?? ""),
-      region: (datos.region as RegionCiudad) ?? "mundo",
-      enCatalogo: Boolean(datos.enCatalogo),
-      idCatalogo: datos.idCatalogo ? String(datos.idCatalogo) : undefined,
-    };
-  } catch {
-    return null;
-  }
-}
-
-/** Lee `?ciudad=&pais=&region=&zona=&intencion=` (enlace compartido o Hero). */
-export function leerCiudadDesdeUrl(): { visitada: CiudadVisitada | null; intencion: Intencion | null } {
-  if (typeof window === "undefined") return { visitada: null, intencion: null };
-  const params = new URLSearchParams(window.location.search);
-  const ciudadTxt = params.get("ciudad")?.trim() ?? "";
-  const intencionCruda = params.get("intencion") ?? "";
-  const intencion = (ORDEN_INTENCIONES as string[]).includes(intencionCruda)
-    ? (intencionCruda as Intencion)
-    : null;
-  if (!ciudadTxt) return { visitada: null, intencion };
-  const visitada = resolverCiudadTexto(
-    ciudadTxt,
-    ciudadesCatalogo,
-    params.get("zona") ?? undefined,
-  );
-  const pais = params.get("pais")?.trim() ?? "";
-  const region = params.get("region") ?? "";
-  if (pais && !visitada.pais) visitada.pais = pais;
-  if ((Object.keys(ETIQUETAS_REGION) as string[]).includes(region)) {
-    visitada.region = region as RegionCiudad;
-  }
-  return { visitada, intencion };
-}
 
 export const perfilesDemo: Record<Intencion, PerfilDemo[]> = {
   amor: [

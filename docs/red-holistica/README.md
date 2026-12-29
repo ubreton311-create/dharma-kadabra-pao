@@ -84,11 +84,7 @@ Génesis no se reescribió.
 ### Capturas
 
 Retratos completos cosidos desde capturas de viewport (reduced-motion, sin
-cabecera fija para que la costura sea limpia). Las capturas actuales son de la
-v1; la v2 (Hero con ruta, carrusel con Rosarito/Mérida/Santiago y tarjeta
-«Tu ciudad», FAQ y navbar sobre oscuro) se verifica desde el Preview de
-Vercel —en el sandbox de desarrollo no hay navegador disponible para
-descargar, así que no se fabrican imágenes de respaldo—:
+cabecera fija para que la costura sea limpia):
 
 | 1440 | 768 | 360 |
 | --- | --- | --- |
@@ -160,11 +156,8 @@ Más piezas en [`./capturas`](./capturas):
 | Honeypot relleno | 202 | `{ ok, almacenamiento: "descartado" }` | (no se guarda nada) |
 
 - La tabla es la que ya existe: `CommunityWaitlist` (`email` único + `note`).
-  La nota guarda `[red-holistica] nombre · ciudad · intención` y, cuando la
-  visitante la escribe, `· estado/región · país · zonaHoraria`, así que el panel
-  puede filtrar por origen, ciudad y país sin migración nueva. El formulario
-  acepta cualquier ciudad del mundo (con sugerencias del catálogo, países y
-  zonas IANA) y llega precargado desde el buscador del Hero (`?ciudad=…`).
+  La nota guarda `[red-holistica] nombre · ciudad · intención`, así que el panel
+  puede filtrar por origen y priorizar por ciudad sin migración nueva.
 - Sin `DATABASE_URL`, los registros viven en memoria del proceso (tope de 500,
   sin repetir correos) y el log solo escribe el correo enmascarado.
 - **No se añadió ninguna columna ni migración.** Conectar los círculos y la
@@ -190,15 +183,13 @@ Más piezas en [`./capturas`](./capturas):
 
 - Un solo `h1`; nueve `h2` (una por sección); jerarquía sin saltos.
 - Foco visible (`outline` bronce, oro en fondos oscuros) en enlaces, chips,
-  botones, tarjeta arrastrable, visor del mapa con sus controles, formulario y acordeón.
+  botones, tarjeta arrastrable, visor del mapa, formulario y acordeón.
 - FAQ con `aria-expanded` / `aria-controls`; el panel cerrado usa `hidden`.
 - Selector de intención como `radiogroup` con flechas, Home y End.
 - Demo y formulario anuncian resultados en `role="status"` / `role="alert"`.
-- `prefers-reduced-motion`: sin parallax, sin reveals y sin animaciones de la
-  ruta (el mapa ya es carrusel nativo en todos los anchos). Todo el contenido
+- `prefers-reduced-motion`: sin parallax, sin sección anclada (el mapa pasa a
+  carrusel con scroll nativo), sin reveals, sin animaciones. Todo el contenido
   queda visible también sin JavaScript (la clase `.rh-js` se añade al montar).
-- Navbar siempre sobre fondo crema casi opaco (con sombra al hacer scroll):
-  legible sobre secciones oscuras sin cortes; a 360 px el logo se compacta.
 
 ---
 
@@ -236,13 +227,11 @@ lib/features.ts                     + FEATURE_DK_HOLISTIC_LANDING
 components/red-holistica/
   landing-data.ts                   copy ES, ciudades, perfiles, config
   simbolos.tsx                      glifos SVG (sin fuentes exóticas)
-  scroll-fx.tsx                     barra de progreso, reveals y sombra de navbar
+  scroll-fx.tsx                     barra de progreso, reveals y mapa anclado
   match-demo.tsx                    selector + swipe (solo cliente)
   lista-espera.tsx                  formulario (solo cliente)
   faq.tsx                           acordeón (solo cliente)
-  hero.tsx                          ruta dorada, selector de intención y buscador de ciudad (cliente)
-  mapa.tsx                          carrusel de ciudades por olas + buscador universal (cliente)
-  secciones.tsx                     navbar, manifiesto, círculos, cozy, academia, cierre y pie
+  secciones.tsx                     hero, manifiesto, mapa, círculos, cozy…
   red-holistica.tsx                 composición (Server Component)
   red-holistica.css                 estilos con prefijo `rh-`
 components/dk/holistic-invite.tsx   banda de Home (solo con el flag)
