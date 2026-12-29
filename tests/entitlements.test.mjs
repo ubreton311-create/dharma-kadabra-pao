@@ -55,6 +55,10 @@ function freshState() {
   return state;
 }
 
+// La beta abierta nace encendida por defecto (postura de producto); esta
+// suite la fija apagada y solo la enciende en sus propias pruebas.
+process.env.FEATURE_DK_OPEN_BETA = "false";
+
 freshState(); // la base falsa debe existir antes de importar el servicio
 const { ENTITLEMENT_KEYS, canAccess, listEntitlements, openBetaEnabled, seedEntitlementCatalog } = await import("../lib/entitlements.ts");
 
@@ -172,18 +176,20 @@ test("beta abierta: con el flag, cualquier Customer con sesión tiene el catálo
   });
 });
 
-test("beta abierta: apagada o con valor inválido no concede nada (comportamiento de siempre)", async () => {
+test("beta abierta: solo un false explícito la apaga; sin variable o con valor inválido manda el default (encendida)", async () => {
   freshState();
-  await conOpenBeta(undefined, async () => {
+  await conOpenBeta("false", async () => {
     assert.equal(openBetaEnabled(), false);
     assert.equal(await canAccess("cualquiera", "COMMUNITY_ACCESS"), false);
+    assert.equal(await canAccess("cualquiera", "JOURNAL_PRIVATE"), false);
+  });
+  // Default de producto: sin variable, la beta está activa.
+  await conOpenBeta(undefined, async () => {
+    assert.equal(openBetaEnabled(), true);
+    assert.equal(await canAccess("cualquiera", "COMMUNITY_ACCESS"), true);
   });
   await conOpenBeta("1", async () => {
-    assert.equal(openBetaEnabled(), false);
-    assert.equal(await canAccess("cualquiera", "COMMUNITY_ACCESS"), false);
-  });
-  await conOpenBeta("false", async () => {
-    assert.equal(await canAccess("cualquiera", "JOURNAL_PRIVATE"), false);
+    assert.equal(openBetaEnabled(), true);
   });
 });
 

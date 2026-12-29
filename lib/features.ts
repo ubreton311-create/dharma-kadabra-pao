@@ -6,9 +6,11 @@
  *    si el valor viajara al bundle, cualquiera podría leerlo y la UI dejaría
  *    de ser la única puerta. El cliente recibe el resultado ya decidido por
  *    un Server Component o por un handler de API.
- * 2. **Apagado por defecto.** Sin la variable en el entorno, el flag es
- *    `false`. Activar una fase es una decisión del Ingeniero en Vercel, nunca
- *    un cambio de código.
+ * 2. **Apagado por defecto, con dos excepciones de producto.** Sin la variable
+ *    en el entorno, el flag es `false` — salvo `FEATURE_DK_HOLISTIC_LANDING`
+ *    y `FEATURE_DK_OPEN_BETA`, que nacen encendidos (ver sus fichas abajo) y
+ *    solo se apagan con `"false"` explícito. Activar una fase es una decisión
+ *    del Ingeniero en Vercel, nunca un cambio de código.
  * 3. **Parser estricto.** Solo `true` y `false` (sin distinguir mayúsculas ni
  *    espacios alrededor) se aceptan. Cualquier otro valor (`1`, `si`, `TRUE!`,
  *    vacío) se trata como `false` y se avisa en el log del servidor: un typo no
@@ -42,13 +44,18 @@
  *   APIs responden «desactivado».
  * - `FEATURE_DK_HOLISTIC_LANDING` (producto): landing pública de la red social
  *   holística en `/red-holistica` (alias `/conexiones`) y su lista de espera
- *   (`POST /api/waitlist`). Apagado, la ruta responde 404 y la banda de Home
- *   no se pinta: Home Génesis sigue intacta.
+ *   (`POST /api/waitlist`). **Encendida por defecto**: sin variable responde
+ *   200 (así no depende de que la env var exista en cada entorno de Vercel);
+ *   solo `"false"` explícito la apaga (404 y sin banda en Home).
  * - `FEATURE_DK_OPEN_BETA` (modo beta): encendido, `canAccess()` concede
  *   `COMMUNITY_ACCESS`, `ACADEMIA_ACCESS`, `COZY_MEMORY` y `JOURNAL_PRIVATE`
  *   a cualquier `Customer` con sesión válida, sin membresía ni grant manual.
- *   No toca Stripe, RBAC ni la moderación de staff. Apagado (defecto), el
- *   comportamiento es el de siempre: membresía/grants mandan.
+ *   No toca Stripe, RBAC ni la moderación de staff. **Activa por defecto**
+ *   (postura beta de prueba sin pagos): solo `"false"` explícito la apaga y
+ *   vuelve al régimen de membresía/grants. Ojo: concede capacidades, pero
+ *   cada superficie sigue pidiendo su propio flag (`FEATURE_DK_COMMUNITY`,
+ *   `FEATURE_DK_CIRCLES`, `FEATURE_DK_ACADEMIA`, `FEATURE_DK_JOURNAL`,
+ *   `FEATURE_DK_COZY_V2`/`FEATURE_DK_COZY_MEMORY`).
  *
  * Nombres retirados: `NEXT_PUBLIC_COMMUNITY_ENABLED`,
  * `NEXT_PUBLIC_FEATURE_DK_COMMUNITY`, `NEXT_PUBLIC_ACADEMIA_ENABLED` y
@@ -91,9 +98,16 @@ export const FEATURE_KEYS: readonly FeatureKey[] = [
   "FEATURE_DK_OPEN_BETA",
 ] as const;
 
-/** Valor por defecto de cada flag: apagado. */
+/**
+ * Valor por defecto de cada flag: apagado, EXCEPTO la landing holística y la
+ * beta abierta, que nacen encendidas por decisión de producto (reunión/demo
+ * sin depender de que la env var exista en Production). Ambas se apagan solo
+ * con `"false"` explícito; un valor inválido cae a este default.
+ */
+const DEFAULT_ON: ReadonlySet<FeatureKey> = new Set(["FEATURE_DK_HOLISTIC_LANDING", "FEATURE_DK_OPEN_BETA"]);
+
 export const FEATURE_DEFAULTS: Readonly<Record<FeatureKey, boolean>> = Object.freeze(
-  Object.fromEntries(FEATURE_KEYS.map((key) => [key, false])) as Record<FeatureKey, boolean>,
+  Object.fromEntries(FEATURE_KEYS.map((key) => [key, DEFAULT_ON.has(key)])) as Record<FeatureKey, boolean>,
 );
 
 /**
@@ -148,7 +162,13 @@ export function readFeatureFlag(
 
   const own = env[key];
   if (own !== undefined && own.trim() !== "") {
-    return parseFeatureFlag(own, key);
+    const normalized = own.trim().toLowerCase();
+    if (normalized === "true") return true;
+    if (normalized === "false") return false;
+    // Valor inválido: avisa (parseFeatureFlag) y cae al default del flag
+    // (true para la landing holística y la beta abierta; false para el resto).
+    parseFeatureFlag(own, key);
+    return FEATURE_DEFAULTS[key] ?? false;
   }
 
   for (const legacy of LEGACY_FLAGS[key] ?? []) {

@@ -19,7 +19,7 @@ const {
   readFeatureFlag,
 } = await import("../lib/features.ts");
 
-test("existen los flags conocidos y todos nacen apagados", () => {
+test("existen los flags conocidos; nacen apagados salvo landing holística y beta abierta", () => {
   assert.deepEqual(FEATURE_KEYS, [
     "FEATURE_DK_MEMBER_PROFILE",
     "FEATURE_DK_COMMUNITY",
@@ -36,14 +36,25 @@ test("existen los flags conocidos y todos nacen apagados", () => {
     "FEATURE_DK_HOLISTIC_LANDING",
     "FEATURE_DK_OPEN_BETA",
   ]);
-  assert.equal(Object.values(FEATURE_DEFAULTS).every((value) => value === false), true);
+  assert.equal(
+    FEATURE_KEYS.every(
+      (key) =>
+        FEATURE_DEFAULTS[key] ===
+        (key === "FEATURE_DK_HOLISTIC_LANDING" || key === "FEATURE_DK_OPEN_BETA"),
+    ),
+    true,
+  );
   assert.equal(readFeatureFlag("FEATURE_DK_COMMUNITY", {}), false);
   assert.equal(readFeatureFlag("FEATURE_DK_MODERATION", {}), false);
-  // La landing de la red holística es producto, no fase: también nace apagada.
-  assert.equal(readFeatureFlag("FEATURE_DK_HOLISTIC_LANDING", {}), false);
-  // La beta abierta también nace apagada: sin variable no concede nada.
-  assert.equal(readFeatureFlag("FEATURE_DK_OPEN_BETA", {}), false);
-  assert.equal(readFeatureFlag("FEATURE_DK_OPEN_BETA", { FEATURE_DK_OPEN_BETA: "1" }), false);
+  // La landing holística y la beta abierta nacen encendidas (decisión de
+  // producto/reunión): solo un "false" explícito las apaga; un valor inválido
+  // cae al default encendido.
+  assert.equal(readFeatureFlag("FEATURE_DK_HOLISTIC_LANDING", {}), true);
+  assert.equal(readFeatureFlag("FEATURE_DK_HOLISTIC_LANDING", { FEATURE_DK_HOLISTIC_LANDING: "false" }), false);
+  assert.equal(readFeatureFlag("FEATURE_DK_HOLISTIC_LANDING", { FEATURE_DK_HOLISTIC_LANDING: "1" }), true);
+  assert.equal(readFeatureFlag("FEATURE_DK_OPEN_BETA", {}), true);
+  assert.equal(readFeatureFlag("FEATURE_DK_OPEN_BETA", { FEATURE_DK_OPEN_BETA: "false" }), false);
+  assert.equal(readFeatureFlag("FEATURE_DK_OPEN_BETA", { FEATURE_DK_OPEN_BETA: "1" }), true);
 });
 
 test("ningún flag de acceso se expone con NEXT_PUBLIC_", () => {
@@ -81,7 +92,14 @@ test("la variable privada manda sobre el alias heredado", () => {
 
 test("enabledFeatureKeys y anyCommunityFeatureEnabled reflejan el entorno inyectado", () => {
   const env = { FEATURE_DK_COMMUNITY: "true", FEATURE_DK_MEDIA: "true" };
-  assert.deepEqual(enabledFeatureKeys(env), ["FEATURE_DK_COMMUNITY", "FEATURE_DK_MEDIA"]);
+  // Sin variable propia mandan los defaults: landing holística y beta abierta
+  // nacen encendidas (decisión de producto), el resto apagado.
+  assert.deepEqual(enabledFeatureKeys(env), [
+    "FEATURE_DK_COMMUNITY",
+    "FEATURE_DK_MEDIA",
+    "FEATURE_DK_HOLISTIC_LANDING",
+    "FEATURE_DK_OPEN_BETA",
+  ]);
   assert.equal(anyCommunityFeatureEnabled(env), true);
   assert.equal(anyCommunityFeatureEnabled({}), false);
   // La moderación vive aparte del feed: se puede tener feed sin moderación.
