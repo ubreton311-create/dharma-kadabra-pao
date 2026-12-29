@@ -451,7 +451,11 @@ export async function resolveAppeal(
 /**
  * Cola de moderación: lo que espera una persona. Incluye `PENDING` (filtro),
  * `HIDDEN` (riesgo alto o decisión previa), apelaciones abiertas y contenido
- * reportado. Ordenada por antigüedad: lo más viejo primero.
+ * **reportado aunque esté publicado** (un reporte abierto también es trabajo
+ * pendiente: alguien tiene que decidir). Ordenada por antigüedad.
+ *
+ * Los reportes a una *persona* (`MEMBER`) no entran: no hay contenido que
+ * publicar/ocultar; esa decisión vive en el panel de comunidad.
  */
 export async function listModerationQueue(
   options: { limit?: number } = {},
@@ -460,35 +464,44 @@ export async function listModerationQueue(
   const client = resolveDb(db);
   const limit = Math.min(Math.max(options.limit ?? 20, 1), 60);
 
-  const contentWhere = {
+  const openReports = (await client.contentReport.findMany({
+    where: { status: "OPEN" },
+    select: { targetType: true, targetId: true },
+  })) as Array<{ targetType: string; targetId: string }>;
+
+  const reportCounts = new Map<string, number>();
+  const reportedPostIds = new Set<string>();
+  const reportedCommentIds = new Set<string>();
+  for (const report of openReports) {
+    const key = `${report.targetType}:${report.targetId}`;
+    reportCounts.set(key, (reportCounts.get(key) ?? 0) + 1);
+    if (report.targetType === "POST") reportedPostIds.add(report.targetId);
+    if (report.targetType === "COMMENT") reportedCommentIds.add(report.targetId);
+  }
+
+  const whereFor = (reportedIds: Set<string>) => ({
     OR: [
       { status: "PENDING" },
       { status: "HIDDEN" },
       { appealStatus: "REQUESTED" },
+      ...(reportedIds.size > 0 ? [{ id: { in: [...reportedIds] } }] : []),
     ],
-  };
+  });
 
-  const [posts, comments, openReports] = await Promise.all([
+  const [posts, comments] = await Promise.all([
     client.post.findMany({
-      where: contentWhere,
+      where: whereFor(reportedPostIds),
       orderBy: { createdAt: "asc" },
       take: limit,
       include: { author: { select: { id: true, name: true } } },
     }) as Promise<Array<ContentRow & { author?: { id: string; name: string } | null; createdAt: Date }>>,
     client.comment.findMany({
-      where: contentWhere,
+      where: whereFor(reportedCommentIds),
       orderBy: { createdAt: "asc" },
       take: limit,
       include: { author: { select: { id: true, name: true } } },
     }) as Promise<Array<ContentRow & { author?: { id: string; name: string } | null; createdAt: Date }>>,
-    client.contentReport.findMany({ where: { status: "OPEN" }, select: { targetType: true, targetId: true } }),
   ]);
-
-  const reportCounts = new Map<string, number>();
-  for (const report of openReports as Array<{ targetType: string; targetId: string }>) {
-    const key = `${report.targetType}:${report.targetId}`;
-    reportCounts.set(key, (reportCounts.get(key) ?? 0) + 1);
-  }
 
   const toItem = (
     targetType: ModerationTargetType,
@@ -500,10 +513,8 @@ export async function listModerationQueue(
     authorId: row.authorId,
     authorName: row.author?.name ?? "",
     body: row.body,
-    status: (row.status === "PENDING" || row.status === "HIDDEN" ? row.status : "PUBLISHED") as
-      | "PUBLISHED"
-      | "PENDING"
-      | "HIDDEN",
+    // Estado real: un retirado apelado se muestra retirado, no «publicado».
+    status: row.status,
     moderationReason: row.moderationReason ?? null,
     moderatedBy: row.moderatedBy ?? null,
     moderatedAt: row.moderatedAt ? new Date(row.moderatedAt).toISOString() : null,

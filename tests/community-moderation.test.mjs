@@ -257,3 +257,36 @@ test("los comentarios se reportan igual y reportar a una persona no la esconde",
   assert.equal(memberReport.data.hidden, false);
   assert.equal(db.__tables.customers.find((row) => row.id === "c2").status, undefined);
 });
+
+/* ------------------------- PR E: cola completa ------------------------- */
+
+test("PR E: la cola incluye contenido publicado pero reportado (REPORTED)", async () => {
+  const db = world();
+  const reported = await reportContent(
+    { reporterId: "c1", targetType: "POST", targetId: "p1", reason: "SPAM", details: "Enlaces repetidos" },
+    db,
+  );
+  assert.equal(reported.ok, true);
+
+  const queue = await listModerationQueue({ limit: 10 }, db);
+  const item = queue.find((entry) => entry.targetType === "POST" && entry.targetId === "p1");
+  assert.ok(item, "el post publicado y reportado debe aparecer en la cola");
+  assert.equal(item.status, "PUBLISHED");
+  assert.equal(item.openReports, 1);
+});
+
+test("PR E: un retirado con apelación abierta se muestra REMOVED, no publicado", async () => {
+  const db = world();
+  await decideContent(
+    { targetType: "POST", targetId: "p1", decision: "REMOVED", reason: "Datos personales expuestos", decidedBy: "ADMIN-1" },
+    db,
+  );
+  const appealed = await appealContent({ targetType: "POST", targetId: "p1", customerId: "c2", message: "Ya lo quité" }, db);
+  assert.equal(appealed.ok, true);
+
+  const queue = await listModerationQueue({ limit: 10 }, db);
+  const item = queue.find((entry) => entry.targetType === "POST");
+  assert.ok(item);
+  assert.equal(item.status, "REMOVED");
+  assert.equal(item.appealStatus, "REQUESTED");
+});

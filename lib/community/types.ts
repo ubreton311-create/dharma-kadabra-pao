@@ -209,7 +209,9 @@ export interface ModerationQueueItemDto {
   authorId: string;
   authorName: string;
   body: string;
-  status: CommunityContentStatus;
+  // La cola es superficie de staff: a diferencia del DTO visible para la
+  // miembro, aquí sí puede aparecer `REMOVED` (retirado y apelado).
+  status: CommunityContentStatus | "REMOVED";
   moderationReason: string | null;
   moderatedBy: string | null;
   moderatedAt: string | null;
