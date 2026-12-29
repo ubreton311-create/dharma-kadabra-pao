@@ -1,11 +1,15 @@
 /**
  * Lista de espera de la red holística · lógica compartida.
  *
- * Objetivo de esta fase: **registrar el interés**, no cobrar ni escribir
- * correos. Reutiliza la tabla existente `CommunityWaitlist` (correo único +
- * nota de 240 caracteres) en vez de añadir una migración: la nota guarda
- * `[red-holistica] nombre · ciudad · intención`, que basta para priorizar por
- * ciudad e intención desde el panel, y el origen se puede filtrar por prefijo.
+ * Objetivo: **registrar el interés**, no cobrar ni escribir correos.
+ * Fase lógica PR A: la fila vive en `CommunityWaitlist` con la ubicación ya
+ * normalizada en columnas propias (`ciudadNorm`, estado, país, zona,
+ * intención, `consentAt`, `source`) y conserva la `note` histórica
+ * `[red-holistica] nombre · ciudad · intención…` por compatibilidad.
+ * El registro es un upsert amable: correo repetido actualiza sus datos y se
+ * declara `duplicado`, nunca se duplica la fila. Si el despliegue llega antes
+ * que `prisma db push` (error P2022: columna ausente), se cae al formato
+ * histórico de solo-nota en vez de fallar el registro.
  *
  * Estados posibles al registrar:
  * - `guardado`   la fila existe en Postgres.
@@ -49,6 +53,9 @@ export const registroHolisticoSchema = z.object({
   pais: z.string().trim().max(60, "El país no puede pasar de 60 caracteres.").optional().default(""),
   zona: z.string().trim().max(48, "La zona horaria no puede pasar de 48 caracteres.").optional().default(""),
   intencion: z.enum(INTENCIONES_HOLISTICAS),
+  /** Consentimiento LFPDPPP marcado en el formulario. Opcional por compatibilidad
+   *  con clientes anteriores; la UI actual solo envía tras marcar la casilla. */
+  consentimiento: z.boolean().optional().default(false),
   origen: z.literal(ORIGEN_HOLISTICO).default(ORIGEN_HOLISTICO),
   /** Honeypot: el formulario lo deja vacío; si llega algo, es un bot. */
   web: z.string().max(200).optional().default(""),
@@ -61,6 +68,23 @@ export type FilaEspera = {
   id: string;
   email: string;
   note?: string | null;
+  ciudad?: string | null;
+  ciudadNorm?: string | null;
+  pais?: string | null;
+};
+
+/** Datos de ubicación normalizados que se guardan en columnas (PR A). */
+export type DatosUbicacionFila = {
+  nombre: string;
+  ciudad: string;
+  ciudadNorm: string;
+  estadoRegion: string;
+  pais: string;
+  zonaHoraria: string;
+  intencion: IntencionHolistica;
+  source: typeof ORIGEN_HOLISTICO;
+  note: string;
+  consentAt?: Date;
 };
 
 /** Base estructural: encaja `PrismaClient` y también un doble de test. */
@@ -68,6 +92,17 @@ export interface ListaEsperaDb {
   communityWaitlist: {
     create(args: { data: { email: string; note: string } }): Promise<FilaEspera>;
     findUnique(args: { where: { email: string } }): Promise<FilaEspera | null>;
+    upsert?(args: {
+      where: { email: string };
+      create: { email: string } & DatosUbicacionFila;
+      update: Partial<DatosUbicacionFila>;
+    }): Promise<FilaEspera>;
+    update?(args: { where: { email: string }; data: Partial<DatosUbicacionFila> }): Promise<FilaEspera>;
+    groupBy?(args: {
+      by: string[];
+      where?: Record<string, unknown>;
+      _count?: { _all: boolean };
+    }): Promise<Array<Record<string, unknown> & { _count?: { _all?: number } }>>;
   };
 }
 
@@ -118,7 +153,11 @@ export type RegistroTemporal = {
   correo: string;
   nombre: string;
   ciudad: string;
+  estadoRegion: string;
+  pais: string;
+  zonaHoraria: string;
   intencion: IntencionHolistica;
+  consentimiento: boolean;
   creadoEn: string;
 };
 
@@ -136,7 +175,11 @@ function guardarEnMemoria(registro: RegistroHolistico): void {
     correo,
     nombre: registro.nombre,
     ciudad: registro.ciudad,
+    estadoRegion: registro.estado?.trim() ?? "",
+    pais: registro.pais?.trim() ?? "",
+    zonaHoraria: registro.zona?.trim() ?? "",
     intencion: registro.intencion,
+    consentimiento: Boolean(registro.consentimiento),
     creadoEn: new Date().toISOString(),
   });
 }
@@ -165,20 +208,65 @@ export async function registrarEnLista(
   const nota = notaDeRegistro(registro);
 
   if (db) {
+    const datos = datosUbicacionDe(registro);
+    const yaExiste = async () => {
+      try {
+        return Boolean(await db.communityWaitlist.findUnique({ where: { email: correo } }));
+      } catch {
+        return false;
+      }
+    };
+
     try {
-      await db.communityWaitlist.create({ data: { email: correo, note: nota } });
+      // Camino real (PR A): upsert por correo. Si ya estaba, actualiza la
+      // ubicación declarada y se responde `duplicado` (mensaje amable, sin
+      // duplicar la fila ni perder lo ya registrado).
+      if (typeof db.communityWaitlist.upsert === "function") {
+        const previa = await db.communityWaitlist.findUnique({ where: { email: correo } }).catch(() => null);
+        const { consentAt, ...resto } = datos;
+        await db.communityWaitlist.upsert({
+          where: { email: correo },
+          create: { email: correo, ...datos },
+          update: { ...resto, ...(consentAt ? { consentAt } : {}) },
+        });
+        return { ok: true, estado: previa ? "duplicado" : "guardado" };
+      }
+      // Dobles de test y clientes mínimos: create + update ante duplicado.
+      await db.communityWaitlist.create({ data: { email: correo, ...datos } });
       return { ok: true, estado: "guardado" };
     } catch (error) {
-      if (esDuplicado(error)) return { ok: true, estado: "duplicado" };
-      // Si la fila ya existía pero la base respondió de otra forma rara,
-      // comprobamos antes de rendirnos: mejor «ya estabas» que un error falso.
-      try {
-        const existente = await db.communityWaitlist.findUnique({ where: { email: correo } });
-        if (existente) return { ok: true, estado: "duplicado" };
-      } catch {
-        /* seguimos al diagnóstico de abajo */
+      if (esDuplicado(error)) {
+        // Correo repetido: se refrescan los datos de ubicación cuando se puede.
+        try {
+          if (typeof db.communityWaitlist.update === "function") {
+            const { consentAt, ...resto } = datosUbicacionDe(registro);
+            await db.communityWaitlist.update({
+              where: { email: correo },
+              data: { ...resto, ...(consentAt ? { consentAt } : {}) },
+            });
+          }
+        } catch {
+          /* el duplicado amable no se vuelve error por el refresco */
+        }
+        return { ok: true, estado: "duplicado" };
       }
-      console.error("[red-holistica] No se pudo guardar el registro:", error);
+      if (esErrorSinColumnas(error)) {
+        // Despliegue antes que `db push`: se conserva el registro con el
+        // formato histórico (solo nota) en lugar de perderlo.
+        try {
+          await db.communityWaitlist.create({ data: { email: correo, note: nota } });
+          return { ok: true, estado: "guardado" };
+        } catch (errorLegado) {
+          if (esDuplicado(errorLegado)) return { ok: true, estado: "duplicado" };
+          console.error("[red-holistica] No se pudo guardar el registro (legado):", errorLegado);
+        }
+      } else if (await yaExiste()) {
+        // Si la fila ya existía pero la base respondió de otra forma rara,
+        // comprobamos antes de rendirnos: mejor «ya estabas» que un error falso.
+        return { ok: true, estado: "duplicado" };
+      } else {
+        console.error("[red-holistica] No se pudo guardar el registro:", error);
+      }
     }
   }
 
@@ -195,4 +283,152 @@ export async function registrarEnLista(
     code: "SIN_ALMACEN",
     error: "No pudimos registrarte en la lista. Inténtalo en unos minutos.",
   };
+}
+
+/* ----------------------- normalización y conteos (PR A) -------------------- */
+
+/** Minúsculas sin acentos ni espacios de sobra: la clave de agrupación. */
+export function normalizarParaClave(texto: string): string {
+  return texto
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+/** Clave estable de ciudad: `ciudad|país` sin acentos (país puede ir vacío). */
+export function claveCiudad(ciudad: string, pais?: string | null): string {
+  return `${normalizarParaClave(ciudad)}|${normalizarParaClave(pais ?? "")}`;
+}
+
+/** Datos en columna de un registro, listos para `create`/`update`. */
+export function datosUbicacionDe(registro: RegistroHolistico): DatosUbicacionFila {
+  const datos: DatosUbicacionFila = {
+    nombre: registro.nombre,
+    ciudad: registro.ciudad.trim(),
+    ciudadNorm: claveCiudad(registro.ciudad, registro.pais),
+    estadoRegion: registro.estado?.trim() ?? "",
+    pais: registro.pais?.trim() ?? "",
+    zonaHoraria: registro.zona?.trim() ?? "",
+    intencion: registro.intencion,
+    source: ORIGEN_HOLISTICO,
+    note: notaDeRegistro(registro),
+  };
+  if (registro.consentimiento) datos.consentAt = new Date();
+  return datos;
+}
+
+/**
+ * Parsea la nota histórica `[red-holistica] nombre · ciudad[, estado] [· país]
+ * [· zona] · intención` para rellenar las columnas nuevas (backfill).
+ * Devuelve `null` si la nota no es de esta lista o no trae ciudad utilizable.
+ */
+export function parsearNotaHolistico(nota: string): {
+  nombre: string;
+  ciudad: string;
+  estadoRegion: string;
+  pais: string;
+  zonaHoraria: string;
+  intencion: IntencionHolistica | "";
+} | null {
+  const prefijo = `[${ORIGEN_HOLISTICO}] `;
+  if (!nota.startsWith(prefijo)) return null;
+  const partes = nota.slice(prefijo.length).split(" · ").map((parte) => parte.trim()).filter(Boolean);
+  if (partes.length < 3) return null;
+
+  const nombre = partes[0];
+  const ultima = partes[partes.length - 1];
+  const intencion = (INTENCIONES_HOLISTICAS as readonly string[]).includes(ultima)
+    ? (ultima as IntencionHolistica)
+    : "";
+  const medio = intencion ? partes.slice(1, -1) : partes.slice(1);
+  if (medio.length === 0) return null;
+
+  // Zona IANA al final del medio: «America/Tijuana», «Europe/Madrid»…
+  let zonaHoraria = "";
+  const posibleZona = medio[medio.length - 1];
+  if (medio.length > 1 && /^[A-Za-z_]+\/[A-Za-z0-9_+\-/]+$/.test(posibleZona)) {
+    zonaHoraria = medio.pop() as string;
+  }
+  // País: el segmento restante tras el lugar cuando hay más de uno.
+  let pais = "";
+  if (medio.length > 1) pais = medio.pop() as string;
+
+  const lugar = medio[0] ?? "";
+  const [ciudad, ...restoEstado] = lugar.split(",").map((parte) => parte.trim()).filter(Boolean);
+  if (!ciudad) return null;
+  return {
+    nombre,
+    ciudad,
+    estadoRegion: restoEstado.join(", "),
+    pais,
+    zonaHoraria,
+    intencion,
+  };
+}
+
+/** Conteo real de interesadas por ciudad (clave normalizada). */
+export type ConteoCiudad = {
+  ciudadNorm: string;
+  ciudad: string;
+  pais: string;
+  total: number;
+};
+
+/**
+ * Lee los conteos reales de la lista holística. Devuelve `null` si no hay
+ * lectura posible (sin base, sin `db push` todavía, o sin `groupBy`): la
+ * interfaz debe mostrar entonces «En formación / —», nunca una cifra.
+ */
+export async function contarInteresadasPorCiudad(
+  db: ListaEsperaDb | null,
+): Promise<ConteoCiudad[] | null> {
+  if (!db?.communityWaitlist?.groupBy) return null;
+  try {
+    const filas = await db.communityWaitlist.groupBy({
+      by: ["ciudadNorm", "ciudad", "pais"],
+      where: { source: ORIGEN_HOLISTICO, ciudadNorm: { not: null } },
+      _count: { _all: true },
+    });
+    return filas
+      .map((fila) => ({
+        ciudadNorm: String(fila.ciudadNorm ?? ""),
+        ciudad: String(fila.ciudad ?? ""),
+        pais: String(fila.pais ?? ""),
+        total: Number(fila._count?._all ?? 0),
+      }))
+      .filter((conteo) => conteo.ciudadNorm !== "" && conteo.total > 0)
+      .sort((a, b) => b.total - a.total);
+  } catch (error) {
+    console.warn("[red-holistica] Sin lectura de conteos de lista de espera:", error);
+    return null;
+  }
+}
+
+/**
+ * Total real para una ciudad escrita por la visitante. Busca primero la clave
+ * completa `ciudad|país` y luego la ciudad sola (cuando no escribió país).
+ * `undefined` = sin lectura para esa ciudad (no es un cero disfrazado).
+ */
+export function conteoParaCiudad(
+  conteos: readonly ConteoCiudad[] | null | undefined,
+  ciudad: string,
+  pais?: string | null,
+): number | undefined {
+  if (!conteos) return undefined;
+  const completa = claveCiudad(ciudad, pais);
+  const porCompleta = conteos.find((conteo) => conteo.ciudadNorm === completa);
+  if (porCompleta) return porCompleta.total;
+  if (pais) return undefined;
+  const porCiudad = conteos.filter(
+    (conteo) => conteo.ciudadNorm.split("|")[0] === normalizarParaClave(ciudad),
+  );
+  return porCiudad.length === 1 ? porCiudad[0].total : undefined;
+}
+
+function esErrorSinColumnas(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  const codigo = (error as { code?: unknown }).code;
+  return codigo === "P2022" || codigo === "P2021" || codigo === "P2025";
 }

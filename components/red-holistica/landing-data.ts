@@ -219,6 +219,8 @@ export const copy = {
     },
     olaPrefijo: "Ola",
     enFormacion: "En formación",
+    enFormacionConteo: "En formación · {n} interesadas",
+    seDeLasPrimeras: "Sé de las primeras en {ciudad}",
     estadoNota: "Se activa con el umbral de personas en lista o con una anfitriona local.",
     anfitriona: "Con anfitriona local",
     sinResultados: {

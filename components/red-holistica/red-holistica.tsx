@@ -22,12 +22,19 @@ import { Academia, Cierre, Circulos, CozyIA, Manifiesto, Nav, Pie } from "./secc
 export type RedHolisticaProps = {
   /** Ciudades con datos reales; por defecto, las sembradas sin cifras. */
   ciudades?: Ciudad[];
+  /**
+   * Conteo real por ciudad (`ciudadNorm` → total) leído de la base.
+   * `undefined` = sin lectura (no se muestra ninguna cifra);
+   * un mapa vacío = lectura real sin registros todavía.
+   */
+  conteos?: Record<string, number>;
   conNav?: boolean;
   conFooter?: boolean;
 };
 
 export default function RedHolistica({
   ciudades = ciudadesBase,
+  conteos,
   conNav = true,
   conFooter = true,
 }: RedHolisticaProps) {
@@ -45,7 +52,7 @@ export default function RedHolistica({
           <Hero />
           <Manifiesto />
           <MatchDemo />
-          <MapaExpansion ciudades={ciudades} />
+          <MapaExpansion ciudades={ciudades} conteos={conteos} />
           <Circulos />
           <CozyIA />
           <Academia />

@@ -10,6 +10,8 @@
  *   concede nada.
  * - Solo una membresía vigente (`membershipState(...) === "ACTIVE"`) abre
  *   las claves mapeadas para su plan.
+ * - Fase lógica PR A: además, una `EntitlementGrant` manual vigente (alta
+ *   del dashboard, sin Stripe) abre su clave aunque no haya membresía.
  *
  * Este módulo es una utilidad de servidor: se llama desde route handlers y
  * server components. No reemplaza el middleware ni el RBAC existentes.
@@ -28,6 +30,14 @@ export const ENTITLEMENT_KEYS = [
 ] as const;
 
 export type EntitlementKey = (typeof ENTITLEMENT_KEYS)[number];
+
+/** Etiquetas legibles para el dashboard (los formularios no muestran claves crudas). */
+export const ENTITLEMENT_LABELS: Record<EntitlementKey, string> = {
+  COMMUNITY_ACCESS: "Comunidad",
+  ACADEMIA_ACCESS: "Academia",
+  COZY_MEMORY: "Memoria de Cozy",
+  JOURNAL_PRIVATE: "Bitácora privada",
+};
 
 const ENTITLEMENT_KEY_SET: ReadonlySet<string> = new Set(ENTITLEMENT_KEYS);
 
@@ -82,6 +92,45 @@ export async function seedEntitlementCatalog(db = prisma) {
  * que usa `Membership`), en el orden del catálogo. Devuelve `[]` si no
  * tiene membresía vigente o si su plan no mapea ninguna clave.
  */
+/** Grant manual mínimo que necesita el cálculo de vigencia. */
+export type GrantVigencia = {
+  entitlementKey: string;
+  startsAt: Date;
+  endsAt: Date | null;
+  revokedAt: Date | null;
+};
+
+/** Un grant cuenta si no está revocado y estamos dentro de su ventana. */
+export function grantVigente(grant: GrantVigencia, now: Date = new Date()): boolean {
+  if (grant.revokedAt) return false;
+  if (grant.startsAt > now) return false;
+  if (grant.endsAt && grant.endsAt <= now) return false;
+  return ENTITLEMENT_KEY_SET.has(grant.entitlementKey as EntitlementKey);
+}
+
+/**
+ * Capacidades vigentes desde tres fuentes ya leídas: planes activos de la
+ * membresía, el mapeo plan→claves, y los grants manuales. Función pura (sin
+ * BD) para poder probar la unión plan ∪ grants sin base de datos.
+ */
+export function clavesVigentes(
+  entrada: {
+    planesActivos: readonly string[];
+    clavesPorPlan: Readonly<Record<string, readonly string[]>>;
+    grants: readonly GrantVigencia[];
+  },
+  now: Date = new Date(),
+): EntitlementKey[] {
+  const granted = new Set<string>();
+  for (const plan of entrada.planesActivos) {
+    for (const clave of entrada.clavesPorPlan[plan] ?? []) granted.add(clave);
+  }
+  for (const grant of entrada.grants) {
+    if (grantVigente(grant, now)) granted.add(grant.entitlementKey);
+  }
+  return ENTITLEMENT_KEYS.filter((key) => granted.has(key));
+}
+
 export async function listEntitlements(
   customerId: string,
   now: Date = new Date(),
@@ -101,13 +150,32 @@ export async function listEntitlements(
           .map((membership) => membership.plan),
       ),
     ];
-    if (activePlans.length === 0) return [];
 
-    const rows = await prisma.planEntitlement.findMany({
-      where: { planKey: { in: activePlans } },
-      select: { entitlementKey: true },
-    });
-    granted = rows.map((row) => row.entitlementKey);
+    const rows =
+      activePlans.length > 0
+        ? await prisma.planEntitlement.findMany({
+            where: { planKey: { in: activePlans } },
+            select: { planKey: true, entitlementKey: true },
+          })
+        : [];
+    const clavesPorPlan: Record<string, string[]> = {};
+    for (const row of rows) {
+      (clavesPorPlan[row.planKey] ??= []).push(row.entitlementKey);
+    }
+
+    // Grants manuales (PR A). Si la tabla aún no existe (despliegue antes que
+    // `db push`), se ignora esta fuente sin tumbar lo que da el plan.
+    let grants: GrantVigencia[] = [];
+    try {
+      grants = await prisma.entitlementGrant.findMany({
+        where: { customerId, revokedAt: null },
+        select: { entitlementKey: true, startsAt: true, endsAt: true, revokedAt: true },
+      });
+    } catch (errorGrants) {
+      console.warn("[entitlements] Grants manuales no legibles (¿falta db push?):", errorGrants);
+    }
+
+    granted = clavesVigentes({ planesActivos: activePlans, clavesPorPlan, grants }, now);
   } catch (error) {
     console.error("[entitlements] No se pudieron leer las capacidades:", error);
     return [];
