@@ -44,6 +44,10 @@ export const registroHolisticoSchema = z.object({
     .trim()
     .min(2, "Elige tu ciudad.")
     .max(80, "La ciudad no puede pasar de 80 caracteres."),
+  /** Estado/región, país y zona horaria: opcionales, viajan solo a la nota. */
+  estado: z.string().trim().max(60, "El estado no puede pasar de 60 caracteres.").optional().default(""),
+  pais: z.string().trim().max(60, "El país no puede pasar de 60 caracteres.").optional().default(""),
+  zona: z.string().trim().max(48, "La zona horaria no puede pasar de 48 caracteres.").optional().default(""),
   intencion: z.enum(INTENCIONES_HOLISTICAS),
   origen: z.literal(ORIGEN_HOLISTICO).default(ORIGEN_HOLISTICO),
   /** Honeypot: el formulario lo deja vacío; si llega algo, es un bot. */
@@ -76,9 +80,22 @@ export function primeraIncidencia(error: z.ZodError): string {
   return error.issues[0]?.message ?? "Revisa los datos del formulario.";
 }
 
-/** Nota que se guarda en la fila: compacta, filtrable y sin datos sensibles. */
-export function notaDeRegistro(registro: Pick<RegistroHolistico, "nombre" | "ciudad" | "intencion">): string {
-  const nota = `[${ORIGEN_HOLISTICO}] ${registro.nombre} · ${registro.ciudad} · ${registro.intencion}`;
+/**
+ * Nota que se guarda en la fila: compacta, filtrable y sin datos sensibles.
+ *
+ * El lugar se arma con lo que la persona dio: `ciudad, estado · país` y, si lo
+ * eligió, la zona horaria al final. Con solo ciudad e intención, la nota queda
+ * exactamente como antes (`[red-holistica] Ana · Tijuana · tribu`): los campos
+ * nuevos son aditivos, no cambian el contrato existente.
+ */
+export function notaDeRegistro(
+  registro: Pick<RegistroHolistico, "nombre" | "ciudad" | "intencion"> &
+    Partial<Pick<RegistroHolistico, "estado" | "pais" | "zona">>,
+): string {
+  const lugar = [registro.ciudad, registro.estado].filter(Boolean).join(", ");
+  const conPais = registro.pais ? `${lugar} · ${registro.pais}` : lugar;
+  const conZona = registro.zona ? `${conPais} · ${registro.zona}` : conPais;
+  const nota = `[${ORIGEN_HOLISTICO}] ${registro.nombre} · ${conZona} · ${registro.intencion}`;
   return nota.slice(0, NOTA_MAX);
 }
 
