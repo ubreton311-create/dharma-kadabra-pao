@@ -79,6 +79,7 @@ export function MemberProfileForm({
       bio: initialProfile?.bio ?? "",
       interests: initialProfile?.interests ?? [],
       visibility: initialProfile?.visibility ?? "MEMBERS",
+      emailActivityOptIn: initialProfile?.emailActivityOptIn ?? false,
     },
   });
 
@@ -251,6 +252,22 @@ export function MemberProfileForm({
               {errors.visibility.message}
             </p>
           ) : null}
+        </fieldset>
+
+        <fieldset className="sm:col-span-2">
+          <legend className="mb-2 text-[10px] uppercase tracking-[.18em] text-dk-humo">Correos</legend>
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-dk-linea bg-white/60 px-4 py-3 transition hover:border-dk-oro">
+            <input type="checkbox" className="mt-0.5 accent-[#765421]" {...register("emailActivityOptIn")} />
+            <span>
+              <span className="block text-[13px] font-semibold text-dk-cafe">
+                Un resumen al día de la actividad de la comunidad
+              </span>
+              <span className="block text-[12px] leading-relaxed text-dk-humo">
+                Agrupamos las respuestas y reacciones en un solo correo por hora. Si lo dejas
+                apagado, igual te avisaremos si moderamos algo tuyo.
+              </span>
+            </span>
+          </label>
         </fieldset>
       </div>
 

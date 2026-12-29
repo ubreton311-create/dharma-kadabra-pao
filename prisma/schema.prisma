@@ -101,6 +101,19 @@ model Customer {
   memberships    Membership[]
   // Fase 1 · Comunidad 2027: perfil extendido de la clienta (opcional).
   memberProfile  MemberProfile?
+  // Fase 2 · Comunidad 2027: feed privado (todo cuelga de la identidad Customer).
+  communityPosts           Post[]
+  communityComments        Comment[]
+  communityReactions       Reaction[]
+  communitySavedPosts      SavedPost[]
+  communityGroupsCreated   CommunityGroup[]
+  communityGroupMemberships GroupMembership[]
+  communityReports         ContentReport[]
+  communityBlocksMade      UserBlock[]              @relation("UserBlockBlocker")
+  communityBlocksReceived  UserBlock[]              @relation("UserBlockBlocked")
+  communityNotificationsReceived CommunityNotification[] @relation("CommunityNotificationRecipient")
+  communityNotificationsActed    CommunityNotification[] @relation("CommunityNotificationActor")
+  communityModeration      CommunityModerator?
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 }
@@ -154,6 +167,10 @@ model MemberProfile {
   avatarUrl               String?
   interests               String[]                @default([])
   visibility              MemberProfileVisibility @default(MEMBERS)
+  // Opt-in independiente para correos de actividad de la comunidad (§4).
+  // Apagado por defecto: los avisos de moderación son transaccionales y no
+  // dependen de este campo.
+  emailActivityOptIn      Boolean                 @default(false)
   // Se marca al guardar el formulario por primera vez (fin del onboarding).
   onboardingCompletedAt   DateTime?
   createdAt               DateTime                @default(now())
@@ -181,6 +198,278 @@ model PlanEntitlement {
 
   @@unique([planKey, entitlementKey])
   @@index([planKey])
+}
+
+// ─── Fase 2 · Comunidad 2027 · Feed privado (aditivo, no destructivo) ───────
+// Todo cuelga de `Customer`, la misma identidad de `/mi-cuenta`, `Membership`
+// y `MemberProfile`. El feed NO es público: se sirve solo con la sesión de
+// clienta, la capacidad `COMMUNITY_ACCESS` y el flag `FEATURE_DK_COMMUNITY`.
+
+enum CommunityGroupVisibility {
+  // Cualquier miembro de la comunidad entra sin unirse.
+  PUBLIC
+  // Hay que unirse para leer y publicar en el grupo.
+  MEMBERS
+  // Solo por invitación: la unión directa se rechaza.
+  PRIVATE
+}
+
+enum GroupMemberRole {
+  MEMBER
+  MODERATOR
+}
+
+enum PostVisibility {
+  // Toda la comunidad (cualquier miembro con COMMUNITY_ACCESS).
+  COMMUNITY
+  // Solo el grupo indicado en `groupId`.
+  GROUP
+}
+
+// Estado editorial del contenido (Apéndice §13):
+// - `PUBLISHED`: visible en el feed.
+// - `PENDING`: el filtro previo detectó una señal (spam, enlaces, insultos,
+//   frecuencia, duplicado). Solo lo ve su autora hasta que una moderadora lo
+//   resuelva; el filtro NUNCA borra.
+// - `HIDDEN`: oculto por moderación (amenaza, datos personales expuestos o
+//   riesgo alto se ocultan de inmediato; el resto, al resolver el reporte).
+// - `REMOVED`: retirado por su autora o por moderación.
+enum ContentStatus {
+  PUBLISHED
+  PENDING
+  HIDDEN
+  REMOVED
+}
+
+// Apelación del contenido: una por decisión, dentro de 15 días (§13).
+enum AppealStatus {
+  NONE
+  REQUESTED
+  UPHELD
+  OVERTURNED
+}
+
+enum PostMediaType {
+  IMAGE
+  VIDEO
+  LINK
+}
+
+enum ReactionType {
+  LIKE
+  LOVE
+  CELEBRATE
+  INSIGHT
+}
+
+enum ContentReportTargetType {
+  POST
+  COMMENT
+  MEMBER
+}
+
+enum ContentReportReason {
+  SPAM
+  HARASSMENT
+  MISINFORMATION
+  INAPPROPRIATE
+  OTHER
+}
+
+enum ContentReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+enum CommunityNotificationType {
+  COMMENT
+  REACTION
+  GROUP_JOIN
+  MODERATION
+}
+
+// NOTA DE NOMBRES (§3 y §9): `CommunityGroup` es un GRUPO DE FEED (un tablero
+// con publicaciones dentro de la comunidad). Los «Círculos» de la Fase 3 son
+// otra entidad —sesiones programadas, aforo, zona horaria, recordatorios— y
+// vivirán en un modelo `Circle` aparte. No reutilizar este modelo para eso.
+model CommunityGroup {
+  id          String                   @id @default(cuid())
+  // Identificador legible para la URL: /mi-cuenta/comunidad/grupos/[slug].
+  slug        String                   @unique
+  name        String
+  description String                   @default("")
+  coverUrl    String?
+  visibility  CommunityGroupVisibility  @default(MEMBERS)
+  // Contador denormalizado: la lista de grupos no agrega membresías por fila.
+  memberCount Int                      @default(0)
+  createdById String
+  createdBy   Customer                 @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  memberships GroupMembership[]
+  posts       Post[]
+  createdAt   DateTime                 @default(now())
+  updatedAt   DateTime                 @updatedAt
+
+  @@index([visibility, name])
+  @@index([createdById])
+}
+
+model GroupMembership {
+  id         String          @id @default(cuid())
+  groupId    String
+  group      CommunityGroup  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  customerId String
+  customer   Customer        @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  role       GroupMemberRole @default(MEMBER)
+  joinedAt   DateTime        @default(now())
+
+  @@unique([groupId, customerId])
+  @@index([customerId])
+}
+
+model Post {
+  id         String          @id @default(cuid())
+  authorId   String
+  author     Customer        @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  groupId    String?
+  group      CommunityGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  body       String
+  visibility PostVisibility  @default(COMMUNITY)
+  status     ContentStatus   @default(PUBLISHED)
+  // Contadores denormalizados: el feed se pinta sin agregados por post.
+  commentCount  Int          @default(0)
+  reactionCount Int          @default(0)
+  // Moderación (§13): motivo, quién decidió, cuándo y estado de apelación.
+  moderationReason String?
+  moderatedBy      String?
+  moderatedAt      DateTime?
+  appealStatus     AppealStatus @default(NONE)
+  media      PostMedia[]
+  comments   Comment[]
+  reactions  Reaction[]
+  savedBy    SavedPost[]
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  @@index([visibility, status, createdAt])
+  @@index([authorId, createdAt])
+  @@index([groupId, createdAt])
+}
+
+model PostMedia {
+  id       String        @id @default(cuid())
+  postId   String
+  post     Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  type     PostMediaType @default(IMAGE)
+  url      String
+  alt      String        @default("")
+  position Int           @default(0)
+
+  @@index([postId, position])
+}
+
+model Comment {
+  id        String        @id @default(cuid())
+  postId    String
+  post      Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    Customer      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  body      String
+  status    ContentStatus @default(PUBLISHED)
+  moderationReason String?
+  moderatedBy      String?
+  moderatedAt      DateTime?
+  appealStatus     AppealStatus @default(NONE)
+  parentId  String?
+  parent    Comment?      @relation("CommentThread", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   Comment[]     @relation("CommentThread")
+  createdAt DateTime      @default(now())
+
+  @@index([postId, createdAt])
+  @@index([authorId])
+}
+
+model Reaction {
+  id         String       @id @default(cuid())
+  postId     String
+  post       Post         @relation(fields: [postId], references: [id], onDelete: Cascade)
+  customerId String
+  customer   Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  type       ReactionType @default(LIKE)
+  createdAt  DateTime     @default(now())
+
+  // Una reacción por persona y publicación: volver a pulsar la retira.
+  @@unique([postId, customerId])
+  @@index([customerId])
+}
+
+model SavedPost {
+  id         String   @id @default(cuid())
+  postId     String
+  post       Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([postId, customerId])
+  @@index([customerId, createdAt])
+}
+
+// Reporte de contenido. `targetType` + `targetId` es polimórfico a propósito:
+// un reporte puede apuntar a un post, un comentario o una persona.
+model ContentReport {
+  id         String                  @id @default(cuid())
+  reporterId String
+  reporter   Customer                @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  targetType ContentReportTargetType
+  targetId   String
+  reason     ContentReportReason
+  details    String                  @default("")
+  status     ContentReportStatus     @default(OPEN)
+  // Decisión de moderación (§13): quién resolvió, cuándo y con qué motivo.
+  resolvedBy     String?
+  resolvedAt     DateTime?
+  resolutionNote String?
+  createdAt  DateTime                @default(now())
+
+  // Un reporte por persona y objetivo: reportar dos veces no infla el conteo.
+  @@unique([reporterId, targetType, targetId])
+  @@index([targetType, targetId, status])
+  @@index([status, createdAt])
+}
+
+// Bloqueo entre miembros. El feed oculta en ambas direcciones (quien bloquea
+// y quien fue bloqueado dejan de verse), aunque el bloqueo lo cree una sola.
+model UserBlock {
+  id        String   @id @default(cuid())
+  blockerId String
+  blocker   Customer @relation("UserBlockBlocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blockedId String
+  blocked   Customer @relation("UserBlockBlocked", fields: [blockedId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
+}
+
+model CommunityNotification {
+  id         String                    @id @default(cuid())
+  customerId String
+  customer   Customer                  @relation("CommunityNotificationRecipient", fields: [customerId], references: [id], onDelete: Cascade)
+  type       CommunityNotificationType
+  actorId    String?
+  actor      Customer?                 @relation("CommunityNotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+  postId     String?
+  groupId    String?
+  body       String                    @default("")
+  readAt     DateTime?
+  // Se marca al entrar en el resumen por correo (§4: actividad social
+  // agrupada por hora). `null` = todavía no se ha enviado.
+  emailedAt  DateTime?
+  createdAt  DateTime                  @default(now())
+
+  @@index([customerId, readAt, createdAt])
+  @@index([customerId, emailedAt])
 }
 
 model Product {
@@ -297,4 +586,84 @@ model ProductView {
   product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@index([productId, viewedAt])
+}
+
+// ─── Fase 2 · Operación de la comunidad (Apéndice §3 y §4) ─────────────────
+
+enum WaitlistStatus {
+  PENDING
+  INVITED
+  REJECTED
+  ARCHIVED
+}
+
+// Invitación de un solo uso ligada a un correo (§3). Se guarda SOLO el hash
+// del token: el valor en claro se muestra una vez al crearla y no se puede
+// recuperar después. Vence a los 7 días.
+model CommunityInvite {
+  id        String    @id @default(cuid())
+  email     String
+  tokenHash String    @unique
+  createdBy String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([email])
+  @@index([expiresAt])
+}
+
+// Lista de espera para solicitudes que llegan sin invitación (§3).
+model CommunityWaitlist {
+  id        String         @id @default(cuid())
+  email     String         @unique
+  note      String         @default("")
+  status    WaitlistStatus @default(PENDING)
+  invitedAt DateTime?
+  createdAt DateTime       @default(now())
+
+  @@index([status, createdAt])
+}
+
+// Permiso de moderación acotado (§3): no da acceso al dashboard general.
+model CommunityModerator {
+  id         String    @id @default(cuid())
+  customerId String    @unique
+  customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  grantedBy  String
+  grantedAt  DateTime  @default(now())
+  revokedAt  DateTime?
+  reason     String    @default("")
+
+  @@index([revokedAt])
+}
+
+// Buzón de salida de correo (§4). Se escribe ANTES de enviar: la clave de
+// idempotencia evita duplicados en reintentos y el estado final queda
+// registrado para poder reintentar con backoff.
+enum EmailOutboxStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
+model EmailOutbox {
+  id          String            @id @default(cuid())
+  to          String
+  subject     String
+  template    String
+  payload     Json              @default("{}")
+  category    String            @default("community")
+  idempotencyKey String         @unique
+  scheduledFor DateTime         @default(now())
+  status      EmailOutboxStatus @default(PENDING)
+  attempts    Int               @default(0)
+  lastError   String?
+  providerMessageId String?
+  createdAt   DateTime          @default(now())
+  sentAt      DateTime?
+
+  @@index([status, scheduledFor])
+  @@index([category, createdAt])
 }
