@@ -16,7 +16,8 @@
     "staff:create": "node scripts/create-staff-user.mjs",
     "test": "node --test tests/*.test.mjs",
     "clean": "node scripts/clean.mjs",
-    "seed:waitlist": "node scripts/seed-waitlist.mjs"
+    "seed:waitlist": "node scripts/seed-waitlist.mjs",
+    "seed:circles": "node scripts/seed-circles.mjs"
   },
   "dependencies": {
     "@fullcalendar/core": "^6.1.19",

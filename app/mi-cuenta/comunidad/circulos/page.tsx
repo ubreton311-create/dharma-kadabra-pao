@@ -25,7 +25,9 @@ import {
   cx,
 } from "@/components/dk/member/parts";
 import { CircleInterest } from "@/components/dk/member/circle-interest";
+import { CirculosListado } from "@/components/dk/member/circulos-listado";
 import { getCustomerSession } from "@/lib/customer-auth";
+import { circlesPageViewer } from "@/lib/circles/access";
 import { communityPageAccess } from "@/lib/community/access";
 import {
   circleSchedule,
@@ -50,6 +52,23 @@ export const metadata: Metadata = pageMetadata({
 export default async function CirculosPage() {
   const session = await getCustomerSession();
   if (!session) redirect("/mi-cuenta?callbackUrl=%2Fmi-cuenta%2Fcomunidad%2Fcirculos");
+
+  // Fase lógica PR B: con el flag encendido, el catálogo y el cupo son reales
+  // (base de datos). Apagado, se conserva intacta la página editorial.
+  const viewer = await circlesPageViewer();
+  if (viewer.featureOn) {
+    return (
+      <DkToastProvider>
+        <SiteHeader />
+        <main className="min-h-screen bg-dk-crema text-dk-cafe">
+          <MemberShell active="circulos">
+            <CirculosListado customerId={viewer.customerId} hasMembership={viewer.hasMembership} now={new Date()} />
+          </MemberShell>
+        </main>
+        <SiteFooter />
+      </DkToastProvider>
+    );
+  }
 
   const now = new Date();
   const schedule = circleSchedule(now);

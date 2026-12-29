@@ -116,6 +116,8 @@ model Customer {
   communityModeration      CommunityModerator?
   // Fase lógica PR A: entregas manuales de capacidades (dashboard).
   entitlementGrants        EntitlementGrant[]
+  circleParticipations     CircleParticipant[]
+  circlePromptResponses    CirclePromptResponse[]
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 }
@@ -733,4 +735,102 @@ model AuditLog {
   @@index([targetType, targetId])
   @@index([customerId, createdAt])
   @@index([createdAt])
+}
+
+// ─── Fase lógica PR B · círculos reales (aditivo) ──────────────────────────
+// Los círculos NO son `CommunityGroup` (eso es un grupo del feed): un círculo
+// es un encuentro cerrado con cupo, facilitadora, sesiones en el calendario y
+// consignas con respuestas privadas del propio círculo. Las respuestas de un
+// círculo nunca se indexan en el feed general ni en Cozy.
+model Circle {
+  id              String   @id @default(cuid())
+  slug            String   @unique
+  name            String
+  theme           String   @default("")
+  description     String   @default("")
+  city            String   @default("")
+  timezone        String   @default("America/Tijuana")
+  capacity        Int      @default(8)
+  facilitatorName String   @default("")
+  // Modalidad habitual editorial ("En línea" | "Presencial"); cada sesión
+  // puede declarar la suya en `CircleSession.modality`.
+  mode            String   @default("En línea")
+  durationMinutes Int      @default(60)
+  isPublic        Boolean  @default(true)
+  // FORMING (en formación) | ACTIVE (activo) | CLOSED (cerrado).
+  // "Completo" no se guarda: se deriva del cupo real (participantes >= capacity).
+  status          String   @default("FORMING")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  participants    CircleParticipant[]
+  sessions        CircleSession[]
+  prompts         CirclePrompt[]
+
+  @@index([status, isPublic])
+}
+
+model CircleParticipant {
+  id         String   @id @default(cuid())
+  circleId   String
+  circle     Circle   @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  // MEMBER | FACILITATOR (la facilitadora escribe sesiones y consignas).
+  role       String   @default("MEMBER")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([circleId, customerId])
+  @@index([customerId])
+  @@index([circleId, role])
+}
+
+model CircleSession {
+  id          String   @id @default(cuid())
+  circleId    String
+  circle      Circle   @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  title       String   @default("")
+  notes       String   @default("")
+  startsAt    DateTime
+  endsAt      DateTime?
+  modality    String   @default("")
+  meetingUrl  String   @default("")
+  // Quién la creó (id de Customer facilitadora o de staff): foto, no FK.
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([circleId, startsAt])
+}
+
+model CirclePrompt {
+  id          String   @id @default(cuid())
+  circleId    String
+  circle      Circle   @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  text        String
+  // Día local de la consigna en la zona del círculo (`YYYY-MM-DD`);
+  // "" = consigna sin día fijo.
+  dateKey     String   @default("")
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  responses   CirclePromptResponse[]
+
+  @@index([circleId, dateKey])
+}
+
+// Respuesta privada de una consigna: solo la ve el círculo (participantes).
+// Una por persona y consigna (upsert al responder de nuevo).
+model CirclePromptResponse {
+  id         String       @id @default(cuid())
+  promptId   String
+  prompt     CirclePrompt @relation(fields: [promptId], references: [id], onDelete: Cascade)
+  customerId String
+  customer   Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  text       String
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  @@unique([promptId, customerId])
+  @@index([customerId])
 }
