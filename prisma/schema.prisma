@@ -101,6 +101,18 @@ model Customer {
   memberships    Membership[]
   // Fase 1 · Comunidad 2027: perfil extendido de la clienta (opcional).
   memberProfile  MemberProfile?
+  // Fase 2 · Comunidad 2027: feed privado (todo cuelga de la identidad Customer).
+  communityPosts           Post[]
+  communityComments        Comment[]
+  communityReactions       Reaction[]
+  communitySavedPosts      SavedPost[]
+  communityGroupsCreated   CommunityGroup[]
+  communityGroupMemberships GroupMembership[]
+  communityReports         ContentReport[]
+  communityBlocksMade      UserBlock[]              @relation("UserBlockBlocker")
+  communityBlocksReceived  UserBlock[]              @relation("UserBlockBlocked")
+  communityNotificationsReceived CommunityNotification[] @relation("CommunityNotificationRecipient")
+  communityNotificationsActed    CommunityNotification[] @relation("CommunityNotificationActor")
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 }
@@ -181,6 +193,242 @@ model PlanEntitlement {
 
   @@unique([planKey, entitlementKey])
   @@index([planKey])
+}
+
+// ─── Fase 2 · Comunidad 2027 · Feed privado (aditivo, no destructivo) ───────
+// Todo cuelga de `Customer`, la misma identidad de `/mi-cuenta`, `Membership`
+// y `MemberProfile`. El feed NO es público: se sirve solo con la sesión de
+// clienta, la capacidad `COMMUNITY_ACCESS` y el flag `FEATURE_DK_COMMUNITY`.
+
+enum CommunityGroupVisibility {
+  // Cualquier miembro de la comunidad entra sin unirse.
+  PUBLIC
+  // Hay que unirse para leer y publicar en el grupo.
+  MEMBERS
+  // Solo por invitación: la unión directa se rechaza.
+  PRIVATE
+}
+
+enum GroupMemberRole {
+  MEMBER
+  MODERATOR
+}
+
+enum PostVisibility {
+  // Toda la comunidad (cualquier miembro con COMMUNITY_ACCESS).
+  COMMUNITY
+  // Solo el grupo indicado en `groupId`.
+  GROUP
+}
+
+// Estado editorial del contenido. `HIDDEN` lo pone la moderación automática
+// (3 reportes abiertos distintos) y `REMOVED` la autora o moderación.
+enum ContentStatus {
+  PUBLISHED
+  HIDDEN
+  REMOVED
+}
+
+enum PostMediaType {
+  IMAGE
+  VIDEO
+  LINK
+}
+
+enum ReactionType {
+  LIKE
+  LOVE
+  CELEBRATE
+  INSIGHT
+}
+
+enum ContentReportTargetType {
+  POST
+  COMMENT
+  MEMBER
+}
+
+enum ContentReportReason {
+  SPAM
+  HARASSMENT
+  MISINFORMATION
+  INAPPROPRIATE
+  OTHER
+}
+
+enum ContentReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+enum CommunityNotificationType {
+  COMMENT
+  REACTION
+  GROUP_JOIN
+  MODERATION
+}
+
+model CommunityGroup {
+  id          String                   @id @default(cuid())
+  // Identificador legible para la URL: /mi-cuenta/comunidad/grupos/[slug].
+  slug        String                   @unique
+  name        String
+  description String                   @default("")
+  coverUrl    String?
+  visibility  CommunityGroupVisibility  @default(MEMBERS)
+  // Contador denormalizado: la lista de grupos no agrega membresías por fila.
+  memberCount Int                      @default(0)
+  createdById String
+  createdBy   Customer                 @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  memberships GroupMembership[]
+  posts       Post[]
+  createdAt   DateTime                 @default(now())
+  updatedAt   DateTime                 @updatedAt
+
+  @@index([visibility, name])
+  @@index([createdById])
+}
+
+model GroupMembership {
+  id         String          @id @default(cuid())
+  groupId    String
+  group      CommunityGroup  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  customerId String
+  customer   Customer        @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  role       GroupMemberRole @default(MEMBER)
+  joinedAt   DateTime        @default(now())
+
+  @@unique([groupId, customerId])
+  @@index([customerId])
+}
+
+model Post {
+  id         String          @id @default(cuid())
+  authorId   String
+  author     Customer        @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  groupId    String?
+  group      CommunityGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  body       String
+  visibility PostVisibility  @default(COMMUNITY)
+  status     ContentStatus   @default(PUBLISHED)
+  // Contadores denormalizados: el feed se pinta sin agregados por post.
+  commentCount  Int          @default(0)
+  reactionCount Int          @default(0)
+  media      PostMedia[]
+  comments   Comment[]
+  reactions  Reaction[]
+  savedBy    SavedPost[]
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  @@index([visibility, status, createdAt])
+  @@index([authorId, createdAt])
+  @@index([groupId, createdAt])
+}
+
+model PostMedia {
+  id       String        @id @default(cuid())
+  postId   String
+  post     Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  type     PostMediaType @default(IMAGE)
+  url      String
+  alt      String        @default("")
+  position Int           @default(0)
+
+  @@index([postId, position])
+}
+
+model Comment {
+  id        String        @id @default(cuid())
+  postId    String
+  post      Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    Customer      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  body      String
+  status    ContentStatus @default(PUBLISHED)
+  parentId  String?
+  parent    Comment?      @relation("CommentThread", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   Comment[]     @relation("CommentThread")
+  createdAt DateTime      @default(now())
+
+  @@index([postId, createdAt])
+  @@index([authorId])
+}
+
+model Reaction {
+  id         String       @id @default(cuid())
+  postId     String
+  post       Post         @relation(fields: [postId], references: [id], onDelete: Cascade)
+  customerId String
+  customer   Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  type       ReactionType @default(LIKE)
+  createdAt  DateTime     @default(now())
+
+  // Una reacción por persona y publicación: volver a pulsar la retira.
+  @@unique([postId, customerId])
+  @@index([customerId])
+}
+
+model SavedPost {
+  id         String   @id @default(cuid())
+  postId     String
+  post       Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([postId, customerId])
+  @@index([customerId, createdAt])
+}
+
+// Reporte de contenido. `targetType` + `targetId` es polimórfico a propósito:
+// un reporte puede apuntar a un post, un comentario o una persona.
+model ContentReport {
+  id         String                  @id @default(cuid())
+  reporterId String
+  reporter   Customer                @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  targetType ContentReportTargetType
+  targetId   String
+  reason     ContentReportReason
+  details    String                  @default("")
+  status     ContentReportStatus     @default(OPEN)
+  createdAt  DateTime                @default(now())
+
+  // Un reporte por persona y objetivo: reportar dos veces no infla el conteo.
+  @@unique([reporterId, targetType, targetId])
+  @@index([targetType, targetId, status])
+  @@index([status, createdAt])
+}
+
+// Bloqueo entre miembros. El feed oculta en ambas direcciones (quien bloquea
+// y quien fue bloqueado dejan de verse), aunque el bloqueo lo cree una sola.
+model UserBlock {
+  id        String   @id @default(cuid())
+  blockerId String
+  blocker   Customer @relation("UserBlockBlocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blockedId String
+  blocked   Customer @relation("UserBlockBlocked", fields: [blockedId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
+}
+
+model CommunityNotification {
+  id         String                    @id @default(cuid())
+  customerId String
+  customer   Customer                  @relation("CommunityNotificationRecipient", fields: [customerId], references: [id], onDelete: Cascade)
+  type       CommunityNotificationType
+  actorId    String?
+  actor      Customer?                 @relation("CommunityNotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+  postId     String?
+  groupId    String?
+  body       String                    @default("")
+  readAt     DateTime?
+  createdAt  DateTime                  @default(now())
+
+  @@index([customerId, readAt, createdAt])
 }
 
 model Product {

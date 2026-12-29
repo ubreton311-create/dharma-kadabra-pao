@@ -8,6 +8,18 @@ import * as forgotPassword from "../auth/forgot-password/handler";
 import * as availability from "../availability/handler";
 import * as availabilityMe from "../availability/me/handler";
 import * as collaborators from "../collaborators/handler";
+import * as communityBlocks from "../community/blocks/handler";
+import * as communityFeed from "../community/feed/handler";
+import * as communityGroups from "../community/groups/handler";
+import * as communityGroupById from "../community/groups/[id]/handler";
+import * as communityGroupJoin from "../community/groups/[id]/join/handler";
+import * as communityNotifications from "../community/notifications/handler";
+import * as communityPosts from "../community/posts/handler";
+import * as communityPostById from "../community/posts/[id]/handler";
+import * as communityPostComments from "../community/posts/[id]/comments/handler";
+import * as communityPostReactions from "../community/posts/[id]/reactions/handler";
+import * as communityPostSave from "../community/posts/[id]/save/handler";
+import * as communityReports from "../community/reports/handler";
 import * as cozy from "../cozy/handler";
 import * as memberships from "../memberships/handler";
 import * as membershipById from "../memberships/[id]/handler";
@@ -58,6 +70,41 @@ const routeHandlers: Record<string, HandlerGroup> = {
   "availability/me": { GET: availabilityMe.GET, PUT: availabilityMe.PUT },
   collaborators: { GET: collaborators.GET },
   cozy: { POST: cozy.POST },
+  "community/feed": { GET: communityFeed.GET },
+  "community/posts": { GET: communityPosts.GET, POST: communityPosts.POST },
+  "community/posts/[id]": {
+    GET: communityPostById.GET,
+    PATCH: communityPostById.PATCH,
+    DELETE: communityPostById.DELETE,
+  },
+  "community/posts/[id]/comments": {
+    GET: communityPostComments.GET,
+    POST: communityPostComments.POST,
+  },
+  "community/posts/[id]/reactions": {
+    POST: communityPostReactions.POST,
+    DELETE: communityPostReactions.DELETE,
+  },
+  "community/posts/[id]/save": {
+    POST: communityPostSave.POST,
+    DELETE: communityPostSave.DELETE,
+  },
+  "community/groups": { GET: communityGroups.GET, POST: communityGroups.POST },
+  "community/groups/[id]": { GET: communityGroupById.GET },
+  "community/groups/[id]/join": {
+    POST: communityGroupJoin.POST,
+    DELETE: communityGroupJoin.DELETE,
+  },
+  "community/reports": { POST: communityReports.POST },
+  "community/blocks": {
+    GET: communityBlocks.GET,
+    POST: communityBlocks.POST,
+    DELETE: communityBlocks.DELETE,
+  },
+  "community/notifications": {
+    GET: communityNotifications.GET,
+    PATCH: communityNotifications.PATCH,
+  },
   "cron/notifications": { GET: notifications.GET, POST: notifications.POST },
   "customer-auth": { POST: customerAuth.POST, DELETE: customerAuth.DELETE },
   events: { GET: events.GET, POST: events.POST },
@@ -88,7 +135,37 @@ const routeHandlers: Record<string, HandlerGroup> = {
   "users/[id]": { PATCH: userById.PATCH },
 };
 
+/**
+ * Rutas del feed (`/api/community/...`). Se resuelven aparte porque tienen dos
+ * segmentos dinámicos (`posts/[id]/comments`, `groups/[id]/join`) y así el
+ * mapeo queda en una sola función legible en vez de en cinco `if` sueltos.
+ */
+const COMMUNITY_POST_SUBROUTES = new Set(["comments", "reactions", "save"]);
+
+function resolveCommunityEndpoint(path: string[]) {
+  const rest = path.slice(1);
+  if (rest.length === 0) return null;
+  if (rest.length === 1) return { key: `community/${rest[0]}`, params: undefined };
+
+  if (rest[0] === "posts" && rest.length === 2) {
+    return { key: "community/posts/[id]", params: { id: rest[1] } };
+  }
+  if (rest[0] === "posts" && rest.length === 3 && COMMUNITY_POST_SUBROUTES.has(rest[2])) {
+    return { key: `community/posts/[id]/${rest[2]}`, params: { id: rest[1] } };
+  }
+  if (rest[0] === "groups" && rest.length === 2) {
+    return { key: "community/groups/[id]", params: { id: rest[1] } };
+  }
+  if (rest[0] === "groups" && rest.length === 3 && rest[2] === "join") {
+    return { key: "community/groups/[id]/join", params: { id: rest[1] } };
+  }
+  return null;
+}
+
 function resolveEndpoint(path: string[]) {
+  if (path[0] === "community") {
+    return resolveCommunityEndpoint(path) ?? { key: path.join("/"), params: undefined };
+  }
   if (path[0] === "auth" && path[1] === "forgot-password" && path.length === 2) {
     return { key: "auth/forgot-password", params: undefined };
   }

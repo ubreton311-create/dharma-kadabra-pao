@@ -121,6 +121,7 @@ export function AccountPanel({
   canPay,
   paidNotice,
   communityEnabled = false,
+  communityFeedEnabled = false,
 }: {
   customer: { name: string; email: string };
   initialAppointments: Appointment[];
@@ -132,6 +133,8 @@ export function AccountPanel({
   paidNotice: boolean;
   /** Fase 1 Comunidad 2027: `COMMUNITY_ENABLED` resuelto en el servidor. */
   communityEnabled?: boolean;
+  /** Fase 2 Comunidad 2027: `FEATURE_DK_COMMUNITY` resuelto en el servidor. */
+  communityFeedEnabled?: boolean;
 }) {
   const [appointments, setAppointments] = useState<Appointment[]>(initialAppointments);
   const [canceled, setCanceled] = useState<Record<string, boolean>>({});
@@ -288,6 +291,22 @@ export function AccountPanel({
             </p>
           </div>
         )}
+
+        {communityFeedEnabled ? (
+          <Link
+            href="/mi-cuenta/comunidad"
+            className="group rounded-[22px] border border-dk-linea bg-white/60 px-5 py-5 transition hover:border-dk-oro"
+          >
+            <p className="text-[10px] font-semibold uppercase tracking-[.2em] text-dk-oro-tinta">Comunidad</p>
+            <h2 className="mt-1 font-serif text-xl text-dk-cafe">El círculo</h2>
+            <p className="mt-1 text-[13px] leading-relaxed text-dk-humo">
+              Publicaciones, grupos y conversaciones con otras clientas.
+            </p>
+            <span className="mt-3 inline-block text-[12px] font-semibold text-dk-oro-tinta underline underline-offset-4 group-hover:no-underline">
+              Entrar a la comunidad →
+            </span>
+          </Link>
+        ) : null}
 
         <Link
           href="/mi-cuenta/membresia"

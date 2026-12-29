@@ -54,6 +54,18 @@ import {
   type UserResponse,
   type UsersResponse,
 } from "@/types/api";
+import type {
+  CommunityCommentDto,
+  CommunityGroupDto,
+  CommunityNotificationDto,
+  CommunityPostDto,
+  CommunityPostVisibility,
+  CommunityReactionType,
+  CommunityReportReason,
+  CommunityReportTarget,
+  BlockedMemberDto,
+  FeedPage,
+} from "@/lib/community/types";
 import type { EntitlementKey } from "@/lib/entitlements";
 import type { MemberProfileDto, MemberProfileValues } from "@/lib/member-profile";
 
@@ -463,3 +475,158 @@ export async function fetchJson<T = any>(
 }
 
 export { request as apiRequest };
+
+/* -------------------------------------------------------------------------- */
+/*  §8 Comunidad · Fase 2 (feed privado)                                      */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Todas las rutas viven bajo `/api/community/...` y exigen sesión de clienta,
+ * la capacidad `COMMUNITY_ACCESS` y el flag `FEATURE_DK_COMMUNITY`. Si el flag
+ * está apagado el servidor responde 403 `FEATURE_DISABLED` y la UI muestra el
+ * aviso correspondiente, nunca un feed vacío sin explicación.
+ */
+export const communityApi = {
+  feed(params: { cursor?: string | null; limit?: number; group?: string } = {}) {
+    const query = new URLSearchParams();
+    if (params.cursor) query.set("cursor", params.cursor);
+    if (params.limit) query.set("limit", String(params.limit));
+    if (params.group) query.set("group", params.group);
+    const suffix = query.toString();
+    return request<FeedPage>(`/api/community/feed${suffix ? `?${suffix}` : ""}`);
+  },
+
+  createPost(payload: {
+    body: string;
+    visibility?: CommunityPostVisibility;
+    groupId?: string | null;
+  }) {
+    return request<{ post: CommunityPostDto }>("/api/community/posts", {
+      method: "POST",
+      body: payload,
+    });
+  },
+
+  getPost(id: string) {
+    return request<{ post: CommunityPostDto }>(`/api/community/posts/${id}`);
+  },
+
+  updatePost(id: string, payload: { body?: string; visibility?: CommunityPostVisibility; groupId?: string | null }) {
+    return request<{ post: CommunityPostDto }>(`/api/community/posts/${id}`, {
+      method: "PATCH",
+      body: payload,
+    });
+  },
+
+  removePost(id: string) {
+    return request<{ removed: boolean; id: string }>(`/api/community/posts/${id}`, { method: "DELETE" });
+  },
+
+  comments(id: string) {
+    return request<{ comments: CommunityCommentDto[] }>(`/api/community/posts/${id}/comments`);
+  },
+
+  comment(id: string, payload: { body: string; parentId?: string | null }) {
+    return request<{ comment: CommunityCommentDto }>(`/api/community/posts/${id}/comments`, {
+      method: "POST",
+      body: payload,
+    });
+  },
+
+  react(id: string, type: CommunityReactionType = "LIKE") {
+    return request<{ reaction: { active: boolean; type: CommunityReactionType | null; count: number } }>(
+      `/api/community/posts/${id}/reactions`,
+      { method: "POST", body: { type } },
+    );
+  },
+
+  unreact(id: string) {
+    return request<{ reaction: { active: boolean; type: CommunityReactionType | null; count: number } }>(
+      `/api/community/posts/${id}/reactions`,
+      { method: "DELETE" },
+    );
+  },
+
+  save(id: string) {
+    return request<{ saved: boolean }>(`/api/community/posts/${id}/save`, { method: "POST" });
+  },
+
+  unsave(id: string) {
+    return request<{ saved: boolean }>(`/api/community/posts/${id}/save`, { method: "DELETE" });
+  },
+
+  groups() {
+    return request<{ groups: CommunityGroupDto[] }>("/api/community/groups");
+  },
+
+  createGroup(payload: {
+    name: string;
+    description?: string;
+    visibility?: "PUBLIC" | "MEMBERS" | "PRIVATE";
+  }) {
+    return request<{ group: CommunityGroupDto }>("/api/community/groups", {
+      method: "POST",
+      body: payload,
+    });
+  },
+
+  group(key: string) {
+    return request<{ group: CommunityGroupDto }>(`/api/community/groups/${key}`);
+  },
+
+  join(id: string) {
+    return request<{ joined: boolean; alreadyMember: boolean; memberCount: number }>(
+      `/api/community/groups/${id}/join`,
+      { method: "POST" },
+    );
+  },
+
+  leave(id: string) {
+    return request<{ joined: boolean; memberCount: number }>(`/api/community/groups/${id}/join`, {
+      method: "DELETE",
+    });
+  },
+
+  report(payload: {
+    targetType: CommunityReportTarget;
+    targetId: string;
+    reason: CommunityReportReason;
+    details?: string;
+  }) {
+    return request<{ recorded: boolean; duplicate: boolean; reports: number; hidden: boolean }>(
+      "/api/community/reports",
+      { method: "POST", body: payload },
+    );
+  },
+
+  blocks() {
+    return request<{ blocked: BlockedMemberDto[] }>("/api/community/blocks");
+  },
+
+  block(customerId: string) {
+    return request<{ blocked: boolean }>("/api/community/blocks", {
+      method: "POST",
+      body: { customerId },
+    });
+  },
+
+  unblock(customerId: string) {
+    return request<{ blocked: boolean }>(
+      `/api/community/blocks?customerId=${encodeURIComponent(customerId)}`,
+      { method: "DELETE" },
+    );
+  },
+
+  notifications() {
+    return request<{ notifications: CommunityNotificationDto[]; unread: number }>(
+      "/api/community/notifications",
+    );
+  },
+
+  markNotificationsRead(ids?: string[]) {
+    return request<{ updated: number }>("/api/community/notifications", {
+      method: "PATCH",
+      body: ids && ids.length > 0 ? { ids } : {},
+    });
+  },
+};
