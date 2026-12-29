@@ -27,6 +27,10 @@ registerHooks({
   },
 });
 
+// La beta abierta nace encendida por defecto; esta suite prueba el régimen
+// de grants/membresía, así que la fija apagada para aislar la fuente.
+process.env.FEATURE_DK_OPEN_BETA = "false";
+
 const estadoDb = { memberships: [], planEntitlements: [], grants: [] };
 globalThis.__grantsPrisma = {
   membership: {
