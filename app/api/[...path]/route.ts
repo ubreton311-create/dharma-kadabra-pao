@@ -77,6 +77,11 @@ import * as tourUpload from "../tour/upload/handler";
 import * as users from "../users/handler";
 import * as waitlistHolistica from "../waitlist/handler";
 import * as solicitudesHolisticas from "../holistica/solicitudes/handler";
+import * as holisticasCasas from "../holistica/casas/handler";
+import * as holisticasExperiencias from "../holistica/experiencias/handler";
+import * as holisticasReservas from "../holistica/reservas/handler";
+import * as holisticasSolicitudesCasa from "../holistica/solicitudes-casa/handler";
+import * as holisticasAdmin from "../holistica/admin/handler";
 import * as userById from "../users/[id]/handler";
 
 export const dynamic = "force-dynamic";
@@ -214,6 +219,12 @@ const routeHandlers: Record<string, HandlerGroup> = {
   // Lista de espera de la red holística (landing /red-holistica).
   waitlist: { POST: waitlistHolistica.POST },
   "holistica/solicitudes": { POST: solicitudesHolisticas.POST },
+  // PR 2 · persistencia aditiva del ecosistema holístico.
+  "holistica/casas": { GET: holisticasCasas.GET },
+  "holistica/experiencias": { GET: holisticasExperiencias.GET },
+  "holistica/reservas": { POST: holisticasReservas.POST },
+  "holistica/solicitudes-casa": { POST: holisticasSolicitudesCasa.POST },
+  "holistica/admin": { GET: holisticasAdmin.GET, POST: holisticasAdmin.POST, PATCH: holisticasAdmin.PATCH },
 };
 
 /**

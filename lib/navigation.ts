@@ -110,6 +110,14 @@ export const DASHBOARD_NAVIGATION: NavGroup[] = [
     title: "Operación",
     items: [
       {
+        label: "Operación Red Holística",
+        href: "/dashboard/red-holistica",
+        icon: Compass,
+        description: "Nodos, casas, experiencias, reservas y solicitudes en vivo.",
+        roles: ["ADMIN", "ENGINEER"],
+        holistic: true,
+      },
+      {
         label: "Punto de Venta",
         href: "/dashboard/pos",
         icon: ShoppingCart,

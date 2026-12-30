@@ -124,6 +124,8 @@ model Customer {
   cozyConversations        CozyConversation[]
   cozyMemories             CozyMemory[]
   cozyMemoryConsent        CozyMemoryConsent?
+  // PR 2 · Ecosistema holístico: reservas de la clienta (opcional; también hay envíos como invitada).
+  holisticReservations      ExperienceReservation[]
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 }
@@ -1035,4 +1037,205 @@ model CozyKnowledgeChunk {
   updatedAt DateTime @updatedAt
 
   @@index([source])
+}
+
+
+// ==========================================================================
+// PR 2 · Ecosistema holístico (BLOQUE 100% ADITIVO)
+// --------------------------------------------------------------------------
+// Nodos locales, casas, experiencias, reservas manuales y solicitudes de
+// casas/profesionales. No modifica ningún modelo ni enum anterior: solo añade
+// la relación inversa opcional `Customer.holisticReservations` arriba.
+// Tras fusionar ejecutar: npx prisma generate && npx prisma db push
+// ==========================================================================
+
+enum CityHubStatus {
+  FORMING
+  ACTIVE
+}
+
+enum HolisticHouseKind {
+  CASA
+  CAFE
+  CENTRO
+  TEMAZCAL
+  ESTUDIO
+}
+
+enum HolisticHouseStatus {
+  PENDING
+  ACTIVE
+  PAUSED
+}
+
+enum HolisticExperienceKind {
+  CENA
+  CAFE
+  CIRCULO
+  RETIRO
+  TALLER
+}
+
+enum HolisticExperienceStatus {
+  DRAFT
+  PUBLISHED
+  CANCELLED
+  COMPLETED
+}
+
+enum ExperienceReservationStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+}
+
+enum HouseApplicationKind {
+  CASA
+  ANFITRIONA
+  TERAPEUTA
+  COACH
+  FACILITADOR
+}
+
+enum HouseApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// Nodo local de la red. Nace FORMING y pasa a ACTIVE cuando hay casa o evento.
+model CityHub {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  city        String
+  stateRegion String        @default("")
+  country     String        @default("")
+  timezone    String        @default("") // IANA, p. ej. America/Tijuana
+  region      String        @default("")
+  wave        Int           @default(1)
+  status      CityHubStatus @default(FORMING)
+  source      String        @default("seed")
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  houses      HolisticHouse[]
+  experiences HolisticExperience[]
+
+  @@index([status, region])
+  @@index([city, country])
+}
+
+/// Casa holística / anfitriona verificable. `isDemo` mantiene la honestidad de las semillas.
+model HolisticHouse {
+  id           String              @id @default(cuid())
+  slug         String              @unique
+  name         String
+  kind         HolisticHouseKind   @default(CASA)
+  cityHubId    String?
+  cityHub      CityHub?            @relation(fields: [cityHubId], references: [id], onDelete: SetNull)
+  city         String
+  stateRegion  String              @default("")
+  country      String              @default("")
+  timezone     String              @default("")
+  hostName     String              @default("")
+  description  String              @default("")
+  capacity     Int                 @default(8)
+  contactEmail String              @default("")
+  contactPhone String?
+  status       HolisticHouseStatus @default(PENDING)
+  isVerified   Boolean             @default(false)
+  isDemo       Boolean             @default(false)
+  practices    String[]            @default([])
+  needs        String[]            @default([])
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  experiences  HolisticExperience[]
+
+  @@index([status, isDemo])
+  @@index([cityHubId])
+  @@index([city, country])
+}
+
+/// Experiencia presencial publicable: cupo y precios en MXN, hora en zona IANA.
+model HolisticExperience {
+  id            String                    @id @default(cuid())
+  slug          String                    @unique
+  title         String
+  houseId       String?
+  house         HolisticHouse?            @relation(fields: [houseId], references: [id], onDelete: SetNull)
+  cityHubId     String?
+  cityHub       CityHub?                  @relation(fields: [cityHubId], references: [id], onDelete: SetNull)
+  city          String
+  stateRegion   String                    @default("")
+  country       String                    @default("")
+  timezone      String                    @default("")
+  kind          HolisticExperienceKind    @default(CENA)
+  startsAt      DateTime?
+  endsAt        DateTime?
+  capacity      Int                       @default(8)
+  priceMXN      Int?
+  extraCopaMXN  Int?
+  description   String                    @default("")
+  includes      String                    @default("")
+  status        HolisticExperienceStatus @default(DRAFT)
+  isDemo        Boolean                   @default(false)
+  practices     String[]                  @default([])
+  needs         String[]                  @default([])
+  createdAt     DateTime                  @default(now())
+  updatedAt     DateTime                  @updatedAt
+
+  reservations  ExperienceReservation[]
+
+  @@index([status, startsAt])
+  @@index([houseId])
+  @@index([city, country])
+}
+
+/// Reserva manual SIN cobro. `folio` es el comprobante legible para la clienta.
+model ExperienceReservation {
+  id           String                      @id @default(cuid())
+  folio        String                      @unique
+  experienceId String
+  experience   HolisticExperience          @relation(fields: [experienceId], references: [id], onDelete: Cascade)
+  customerId   String?
+  customer     Customer?                   @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  guestName    String
+  guestEmail   String
+  guestPhone   String?
+  partySize    Int                         @default(1)
+  wantsCopa    Boolean                     @default(false)
+  notes        String                      @default("")
+  status       ExperienceReservationStatus @default(PENDING)
+  source       String                      @default("red-holistica")
+  createdAt    DateTime                    @default(now())
+  updatedAt    DateTime                    @updatedAt
+
+  @@index([experienceId, status])
+  @@index([guestEmail])
+  @@index([customerId])
+}
+
+/// Solicitud de casa, anfitriona, terapeuta, coach o facilitador.
+model HouseProfessionalApplication {
+  id           String                   @id @default(cuid())
+  kind         HouseApplicationKind
+  name         String
+  city         String
+  stateRegion  String                   @default("")
+  country      String                   @default("")
+  timezone     String                   @default("")
+  description  String
+  contactEmail String
+  contactPhone String?
+  status       HouseApplicationStatus   @default(PENDING)
+  reviewNote   String                   @default("")
+  reviewedBy   String?
+  reviewedAt   DateTime?
+  source       String                   @default("red-holistica")
+  createdAt    DateTime                 @default(now())
+  updatedAt    DateTime                 @updatedAt
+
+  @@index([status, createdAt])
+  @@index([contactEmail])
 }

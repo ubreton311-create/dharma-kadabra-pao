@@ -3405,6 +3405,25 @@
 .rh-form-eco {
   margin-top: 16px;
 }
+/* Confirmación real de reserva manual (folio + cupo restante) */
+.rh-reserva-folio {
+  display: grid;
+  gap: 5px;
+  margin: 14px 0;
+  padding: 14px 16px;
+  border: 1px solid rgba(196, 154, 90, 0.55);
+  border-radius: 16px;
+  background: rgba(248, 244, 238, 0.75);
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--bronze);
+}
+.rh-reserva-folio b {
+  font-family: var(--serif);
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--ink);
+}
 .rh-modal .rh-form-eco,
 .rh-pro-form-wrap .rh-form-eco {
   padding: 0;

@@ -4,7 +4,10 @@
  * Únete como Casa Holística o Profesional · sección del hub `/red-holistica`.
  *
  * Formulario de propuesta (casa, anfitriona, terapeuta, coach o facilitador)
- * que guarda la solicitud vía `/api/holistica/solicitudes` sin cobro, junto con
+ * PR 2: guarda en `HouseProfessionalApplication` vía
+ * `/api/holistica/solicitudes-casa` (con fila de compatibilidad en
+ * `CommunityWaitlist`). Si el despliegue aún no tiene ese endpoint, cae al
+ * endpoint de PR 1 y declara el estado honesto que devuelva. Sin cobro, junto con
  * un directorio de nodos SEMILLA para mostrar el formato de la red local.
  * Si la persona eligió una ciudad en el Hero o en el Mapa, se precarga aquí
  * («Proponer casa holística en [Ciudad]»).
@@ -28,24 +31,26 @@ export function UnirseComoCasa() {
     setEstado("enviando");
     setMensajeError("");
     try {
-      const respuesta = await fetch("/api/holistica/solicitudes", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          tipo: "casa-profesional",
-          nombre: String(fd.get("nombre") || "").trim(),
-          correo: String(fd.get("correo") || "").trim(),
-          ciudad: String(fd.get("ciudad") || "").trim(),
-          estado: String(fd.get("estado") || "").trim(),
-          pais: String(fd.get("pais") || "").trim(),
-          zona: String(fd.get("zona") || "").trim(),
-          perfil: String(fd.get("perfil") || ""),
-          descripcion: String(fd.get("descripcion") || "").trim(),
-          consentimiento: fd.get("consentimiento") === "on",
-          origen: "red-holistica",
-          web: String(fd.get("web") || ""),
-        }),
-      });
+      const cuerpo: Record<string, unknown> = {
+        nombre: String(fd.get("nombre") || "").trim(),
+        correo: String(fd.get("correo") || "").trim(),
+        ciudad: String(fd.get("ciudad") || "").trim(),
+        estado: String(fd.get("estado") || "").trim(),
+        pais: String(fd.get("pais") || "").trim(),
+        zona: String(fd.get("zona") || "").trim(),
+        perfil: String(fd.get("perfil") || ""),
+        descripcion: String(fd.get("descripcion") || "").trim(),
+        consentimiento: fd.get("consentimiento") === "on",
+        origen: "red-holistica",
+        web: String(fd.get("web") || ""),
+      };
+      const post = (url: string, datos: Record<string, unknown>) =>
+        fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(datos) });
+      let respuesta = await post("/api/holistica/solicitudes-casa", cuerpo);
+      // Compatibilidad con despliegues que aún no registran el endpoint nuevo.
+      if (respuesta.status === 404) {
+        respuesta = await post("/api/holistica/solicitudes", { ...cuerpo, tipo: "casa-profesional" });
+      }
       const datos = (await respuesta.json().catch(() => ({}))) as { ok?: boolean; estado?: string; duplicado?: boolean; error?: string };
       if (!respuesta.ok || !datos.ok) throw new Error(datos.error ?? c.err);
       setEstado(datos.estado === "temporal" ? "temporal" : datos.duplicado ? "duplicado" : "ok");
