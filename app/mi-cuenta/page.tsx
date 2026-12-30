@@ -218,6 +218,21 @@ export default async function MiCuentaPage({
               }
             />
 
+            {FEATURES.FEATURE_DK_HOLISTIC_LANDING ? (
+              <MemberCard
+                tone="feature"
+                eyebrow="Red Holística"
+                title="Explora tu red consciente"
+                href="/red-holistica"
+                description="Mazo de perfiles por intención, compatibilidad, círculos pequeños y tu ciudad en formación. De América al mundo."
+                footer={
+                  <span className="inline-flex items-center gap-2 text-[11px] uppercase tracking-[.16em] text-dk-oro-tinta">
+                    <Compass size={13} aria-hidden="true" /> Entrar a la red →
+                  </span>
+                }
+              />
+            ) : null}
+
             <HubAcademiaCard />
             <HubJournalCard />
 

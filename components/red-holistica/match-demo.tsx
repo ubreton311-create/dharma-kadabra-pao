@@ -1,83 +1,209 @@
 "use client";
 
 /**
- * Match holístico · demo interactiva (isla cliente, sin backend).
+ * Match holístico · mazo interactivo estilo Tinder/Bumble, en versión consciente.
  *
- * Dos formas de decidir, la misma lógica:
- *  - puntero (arrastre > 90px), y
- *  - botones «Pasar / Me interesa», que son también el camino de teclado y de
- *    lector de pantalla.
+ * Cuatro intenciones (compartidas con el Hero a través de `useSeleccion`) y un
+ * mazo de perfiles de ejemplo por intención. Cada tarjeta muestra perfil
+ * holístico completo (nombre/inicial, ciudad/país, momento de vida, prácticas,
+ * intención, frase y compatibilidad ilustrativa en valores/prácticas/ciudad/ritmo)
+ * y el estado real de lista de espera de su ciudad (sin cifras inventadas).
  *
- * Los perfiles son ficticios y la tarjeta lo dice: `demoNota`. Nada se envía a
- * ningún lado; el interés vive solo en memoria y el aviso recuerda que la
- * conexión real es recíproca.
+ * Tres caminos para decidir, la misma lógica:
+ *  - arrastre con puntero (ratón o táctil, > 90 px),
+ *  - botones accesibles «Pasar / Intención especial / Me interesa»,
+ *  - teclado cuando el mazo tiene el foco (← pasar · → me interesa · ↑ especial).
+ *
+ * El interés es **privado** hasta que sea mutuo: el único «match» visible es un
+ * ejemplo declarado (`mutuo`) y se presenta con una animación sobria que
+ * respeta `prefers-reduced-motion`. Nada se envía a ningún servidor.
  */
-import { useCallback, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { copy, ORDEN_INTENCIONES, perfilesDemo, type Intencion } from "./landing-data";
-import { GlifoIntencion } from "./simbolos";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
+import {
+  claveConteo,
+  ciudadesBase,
+  copy,
+  ORDEN_INTENCIONES,
+  perfilesDemo,
+  type Intencion,
+  type PerfilDemo,
+} from "./landing-data";
+import { useSeleccion } from "./seleccion";
+import { Flecha, GlifoIntencion } from "./simbolos";
 
 const UMBRAL = 90;
 
-export function MatchDemo() {
+function useMovimientoReducido(): boolean {
+  const [reduce, setReduce] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setReduce(mq.matches);
+    const cambio = () => setReduce(mq.matches);
+    mq.addEventListener("change", cambio);
+    return () => mq.removeEventListener("change", cambio);
+  }, []);
+  return reduce;
+}
+
+/** Estado honesto de la ciudad del perfil: «En formación · N interesadas» o «Sé de las primeras en X». */
+function etiquetaCiudad(perfil: PerfilDemo, conteos?: Record<string, number>): string {
+  const c = ciudadesBase.find((x) => x.nombre === perfil.ciudad);
+  const total = conteos?.[claveConteo(perfil.ciudad, perfil.pais)] ?? conteos?.[claveConteo(perfil.ciudad, "")];
+  if (total && total > 0) {
+    return copy.mapa.enFormacionConteo.replace("{n}", total.toLocaleString("es-MX"));
+  }
+  if (c?.anfitriona) return copy.mapa.anfitriona;
+  return copy.mapa.seDeLasPrimeras.replace("{ciudad}", perfil.ciudad);
+}
+
+function Compatibilidad({ perfil }: { perfil: PerfilDemo }) {
   const c = copy.como;
-  const [intencion, setIntencion] = useState<Intencion>("amor");
+  return (
+    <div className="rh-compat" role="group" aria-label={`${c.compat} · ${c.compatNota}`}>
+      <p className="rh-compat-tit">
+        {c.compat} <span>· {c.compatNota}</span>
+      </p>
+      <ul>
+        {c.dims.map(([clave, etiqueta]) => {
+          const nivel = perfil.compat[clave as keyof PerfilDemo["compat"]];
+          return (
+            <li key={clave}>
+              <span>{etiqueta}</span>
+              <i role="img" aria-label={c.niveles[nivel]}>
+                <b style={{ transform: `scaleX(${nivel / 3})` }} />
+              </i>
+              <em>{c.niveles[nivel]}</em>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+export function MatchDemo({ conteos }: { conteos?: Record<string, number> }) {
+  const c = copy.como;
+  const reduce = useMovimientoReducido();
+  const { intencion, elegirIntencion } = useSeleccion();
   const [indice, setIndice] = useState(0);
-  const [mensaje, setMensaje] = useState("");
   const [dx, setDx] = useState(0);
-  const arrastre = useRef<{ inicio: number; activo: boolean }>({ inicio: 0, activo: false });
+  const [mensaje, setMensaje] = useState("");
+  const [especial, setEspecial] = useState(false);
+  const [nota, setNota] = useState("");
+  const [mutuo, setMutuo] = useState<PerfilDemo | null>(null);
+  const inicio = useRef<number | null>(null);
   const chips = useRef<Array<HTMLButtonElement | null>>([]);
 
   const perfiles = perfilesDemo[intencion];
-  const quedan = perfiles.slice(indice, indice + 3);
   const fin = indice >= perfiles.length;
+  const actual = perfiles[indice];
+  const quedan = perfiles.slice(indice, indice + 3);
 
-  const elegir = useCallback((valor: Intencion) => {
-    setIntencion(valor);
+  const elegir = useCallback(
+    (valor: Intencion) => {
+      elegirIntencion(valor);
+      setIndice(0);
+      setMensaje("");
+      setDx(0);
+      setEspecial(false);
+      setNota("");
+      setMutuo(null);
+    },
+    [elegirIntencion],
+  );
+
+  const avanzar = useCallback(
+    (interes: boolean, texto?: string) => {
+      if (!actual) return;
+      setDx(0);
+      setEspecial(false);
+      setNota("");
+      if (interes && actual.mutuo) {
+        setMutuo(actual);
+        setMensaje("");
+      } else {
+        setMutuo(null);
+        setMensaje(texto ?? (interes ? c.avisoInteres : c.avisoPasar));
+      }
+      setIndice((valor) => valor + 1);
+    },
+    [actual, c.avisoInteres, c.avisoPasar],
+  );
+
+  const reiniciar = useCallback(() => {
     setIndice(0);
     setMensaje("");
     setDx(0);
+    setEspecial(false);
+    setNota("");
+    setMutuo(null);
   }, []);
 
-  const avanzar = useCallback(
-    (interes: boolean) => {
-      setMensaje(interes ? c.avisoInteres : c.avisoPasar);
-      setDx(0);
-      setIndice((valor) => valor + 1);
-    },
-    [c.avisoInteres, c.avisoPasar],
-  );
-
-  /* Teclado del radiogroup: flechas y Home/End, como un grupo nativo. */
-  const teclas = (evento: KeyboardEvent<HTMLDivElement>) => {
-    const actual = ORDEN_INTENCIONES.indexOf(intencion);
-    const mover = (destino: number) => {
+  /* Navegación del radiogroup con flechas, como un grupo nativo. */
+  function teclaIntencion(evento: KeyboardEvent<HTMLDivElement>) {
+    const pos = ORDEN_INTENCIONES.indexOf(intencion);
+    const pasarA = (destino: number) => {
       evento.preventDefault();
       const siguiente = (destino + ORDEN_INTENCIONES.length) % ORDEN_INTENCIONES.length;
       elegir(ORDEN_INTENCIONES[siguiente]);
       chips.current[siguiente]?.focus();
     };
-    if (evento.key === "ArrowRight" || evento.key === "ArrowDown") mover(actual + 1);
-    else if (evento.key === "ArrowLeft" || evento.key === "ArrowUp") mover(actual - 1);
-    else if (evento.key === "Home") mover(0);
-    else if (evento.key === "End") mover(ORDEN_INTENCIONES.length - 1);
-  };
+    if (evento.key === "ArrowRight" || evento.key === "ArrowDown") pasarA(pos + 1);
+    else if (evento.key === "ArrowLeft" || evento.key === "ArrowUp") pasarA(pos - 1);
+    else if (evento.key === "Home") pasarA(0);
+    else if (evento.key === "End") pasarA(ORDEN_INTENCIONES.length - 1);
+  }
+
+  /* Atajos del mazo. Se ignoran cuando el foco está en el campo de nota. */
+  function teclaMazo(evento: KeyboardEvent<HTMLDivElement>) {
+    if ((evento.target as HTMLElement).tagName === "INPUT") return;
+    if (evento.key === "ArrowLeft") {
+      evento.preventDefault();
+      avanzar(false);
+    } else if (evento.key === "ArrowRight") {
+      evento.preventDefault();
+      avanzar(true);
+    } else if (evento.key === "ArrowUp") {
+      evento.preventDefault();
+      setEspecial((v) => !v);
+    }
+  }
 
   const abajo = (evento: PointerEvent<HTMLElement>) => {
-    arrastre.current = { inicio: evento.clientX, activo: true };
+    if (reduce) return;
+    inicio.current = evento.clientX;
     evento.currentTarget.setPointerCapture?.(evento.pointerId);
   };
 
   const mover = (evento: PointerEvent<HTMLElement>) => {
-    if (!arrastre.current.activo) return;
-    setDx(evento.clientX - arrastre.current.inicio);
+    if (inicio.current === null) return;
+    setDx(evento.clientX - inicio.current);
   };
 
   const soltar = () => {
-    if (!arrastre.current.activo) return;
-    arrastre.current.activo = false;
-    if (Math.abs(dx) > UMBRAL) avanzar(dx > 0);
+    if (inicio.current === null) return;
+    const desplazamiento = dx;
+    inicio.current = null;
+    if (Math.abs(desplazamiento) > UMBRAL) avanzar(desplazamiento > 0);
     else setDx(0);
   };
+
+  /** El match consciente lleva a la pestaña de círculos de la comunidad. */
+  function irACirculos() {
+    setMutuo(null);
+    window.dispatchEvent(new CustomEvent("rh:tab", { detail: "circulos" }));
+    document.getElementById("cozy")?.scrollIntoView({
+      behavior: reduce ? "auto" : "smooth",
+      block: "start",
+    });
+  }
 
   return (
     <section id="como-funciona" className="rh-sec rh-crema" aria-labelledby="rh-h-como">
@@ -110,7 +236,12 @@ export function MatchDemo() {
             <small>{c.demoNota}</small>
           </div>
 
-          <div role="radiogroup" aria-label={c.selector} className="rh-chips" onKeyDown={teclas}>
+          <div
+            role="radiogroup"
+            aria-label={c.selector}
+            className="rh-chips"
+            onKeyDown={teclaIntencion}
+          >
             {ORDEN_INTENCIONES.map((valor, i) => {
               const activa = intencion === valor;
               return (
@@ -133,20 +264,22 @@ export function MatchDemo() {
             })}
           </div>
 
-          <div className="rh-telefono">
+          <div
+            className="rh-telefono"
+            tabIndex={0}
+            role="group"
+            aria-label={`${c.demoTitulo}. ${c.teclado}`}
+            onKeyDown={teclaMazo}
+          >
             <div className={`rh-pila rh-pila-${intencion}`}>
-              {fin ? (
+              {fin && !mutuo ? (
                 <div className="rh-fin">
                   <GlifoIntencion intencion={intencion} size={30} />
                   <p className="rh-serif">{c.fin}</p>
                   <button
                     type="button"
                     className="rh-btn rh-btn-sm rh-btn-linea"
-                    onClick={() => {
-                      setIndice(0);
-                      setMensaje("");
-                      setDx(0);
-                    }}
+                    onClick={reiniciar}
                   >
                     {c.repetir}
                   </button>
@@ -156,18 +289,18 @@ export function MatchDemo() {
                   const frente = capa === 0;
                   return (
                     <article
-                      key={`${intencion}-${indice + capa}`}
+                      key={`${intencion}-${perfil.nombre}`}
                       className={`rh-perfil rh-int-${intencion}`}
                       aria-hidden={!frente}
                       style={
                         frente
                           ? {
-                              transform: `translate3d(${dx}px,0,0) rotate(${dx / 22}deg)`,
-                              // La tarjeta de arriba manda sobre las de atrás.
+                              transform: `translate3d(${dx}px,0,0) rotate(${reduce ? 0 : dx / 22}deg)`,
                               zIndex: 10,
-                              transition: arrastre.current.activo
-                                ? "none"
-                                : "transform .45s cubic-bezier(.2,.7,.2,1)",
+                              transition:
+                                inicio.current === null
+                                  ? "transform .45s cubic-bezier(.2,.7,.2,1)"
+                                  : "none",
                               touchAction: "pan-y",
                             }
                           : {
@@ -191,7 +324,7 @@ export function MatchDemo() {
                       <div className="rh-perfil-cuerpo">
                         <h4 className="rh-serif">{perfil.nombre}</h4>
                         <p className="rh-perfil-ciudad">
-                          {perfil.ciudad} · {perfil.momento}
+                          {perfil.ciudad}, {perfil.pais} · {perfil.momento}
                         </p>
                         <p className="rh-perfil-int">{copy.intenciones[intencion].t}</p>
                         <ul className="rh-perfil-practicas">
@@ -200,30 +333,135 @@ export function MatchDemo() {
                           ))}
                         </ul>
                         <p className="rh-perfil-frase rh-cormo">“{perfil.frase}”</p>
+                        <Compatibilidad perfil={perfil} />
+                        <p className="rh-perfil-est">
+                          <span aria-hidden="true" />
+                          {etiquetaCiudad(perfil, conteos)}
+                        </p>
                       </div>
                     </article>
                   );
                 })
               )}
+
+              {mutuo && (
+                <div className="rh-mutuo" role="status" aria-live="polite">
+                  <div className="rh-mutuo-par" aria-hidden="true">
+                    <span className="rh-serif">Tú</span>
+                    <i />
+                    <span className="rh-serif">{mutuo.nombre.slice(0, 1)}</span>
+                  </div>
+                  <h4 className="rh-serif">
+                    {c.mutuoT} · {mutuo.nombre}
+                  </h4>
+                  <p>{c.mutuoP}</p>
+                  <div className="rh-botones rh-botones-mutuo">
+                    <button type="button" className="rh-btn rh-btn-sm" onClick={irACirculos}>
+                      {c.mutuoCta}
+                    </button>
+                    <button
+                      type="button"
+                      className="rh-btn rh-btn-sm rh-btn-linea"
+                      onClick={() => setMutuo(null)}
+                    >
+                      {c.cerrar}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
-            {!fin && (
-              <div className="rh-botones">
-                <button type="button" className="rh-btn rh-btn-linea" onClick={() => avanzar(false)}>
-                  {c.pasar}
-                </button>
-                <button type="button" className="rh-btn" onClick={() => avanzar(true)}>
-                  {c.interes}
-                </button>
-              </div>
+            {!fin && !mutuo && (
+              <>
+                {especial && (
+                  <form
+                    className="rh-especial"
+                    onSubmit={(evento) => {
+                      evento.preventDefault();
+                      avanzar(true, c.especialOk);
+                    }}
+                  >
+                    <label className="rh-sr" htmlFor="rh-int-esp">
+                      {c.especial}
+                    </label>
+                    <input
+                      id="rh-int-esp"
+                      maxLength={140}
+                      value={nota}
+                      onChange={(evento) => setNota(evento.currentTarget.value)}
+                      placeholder={c.especialPh}
+                      autoFocus
+                    />
+                    <button className="rh-btn rh-btn-sm" type="submit">
+                      {c.especialCta}
+                    </button>
+                  </form>
+                )}
+                <div className="rh-botones">
+                  <button
+                    type="button"
+                    className="rh-btn rh-btn-linea"
+                    aria-label={`${c.pasar} a ${actual?.nombre ?? ""}`}
+                    onClick={() => avanzar(false)}
+                  >
+                    {c.pasar}
+                  </button>
+                  <button
+                    type="button"
+                    className="rh-btn rh-btn-linea rh-btn-esp"
+                    aria-label={`${c.especial} para ${actual?.nombre ?? ""}`}
+                    aria-expanded={especial}
+                    onClick={() => setEspecial((v) => !v)}
+                  >
+                    <span aria-hidden="true">✦</span> {c.especial}
+                  </button>
+                  <button
+                    type="button"
+                    className="rh-btn"
+                    aria-label={`${c.interes} en ${actual?.nombre ?? ""}`}
+                    onClick={() => avanzar(true)}
+                  >
+                    {c.interes}
+                  </button>
+                </div>
+              </>
             )}
 
             <p className="rh-demo-msg" role="status" aria-live="polite">
               {mensaje}
             </p>
+            <p className="rh-tecla">{reduce ? "Sin arrastre: usa los botones." : c.teclado}</p>
           </div>
 
           <p className="rh-recip">{c.recip}</p>
+        </div>
+
+        {/* Sensación de red grande: ciudades en formación con cifras solo si son reales. */}
+        <div className="rh-comunidad-red" data-rv>
+          <div className="rh-comunidad-txt">
+            <h3 className="rh-serif">{c.comunidadT}</h3>
+            <p>{c.comunidadP}</p>
+            <a className="rh-enlace" href="#ciudades">
+              {c.verCiudades}
+              <Flecha />
+            </a>
+          </div>
+          <ul className="rh-comunidad-hubs" aria-label={c.comunidadT}>
+            {c.comunidades.map((nombre) => {
+              const total = conteos?.[claveConteo(nombre, "")] ?? conteos?.[claveConteo(nombre)];
+              return (
+                <li key={nombre}>
+                  <span aria-hidden="true" />
+                  <b className="rh-serif">{nombre}</b>
+                  <small>
+                    {total && total > 0
+                      ? copy.mapa.enFormacionConteo.replace("{n}", total.toLocaleString("es-MX"))
+                      : copy.mapa.seDeLasPrimeras.replace("{ciudad}", nombre)}
+                  </small>
+                </li>
+              );
+            })}
+          </ul>
         </div>
       </div>
     </section>

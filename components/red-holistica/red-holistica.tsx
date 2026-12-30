@@ -2,14 +2,16 @@
  * Landing «Red holística» · composición (Server Component).
  *
  * Islas cliente: `ProveedorSeleccion` (ciudad + intención + filtro), `ScrollFx`
- * (movimiento), `Hero` (buscador, selector y ruta), `MapaExpansion` (olas,
- * filtro, búsqueda y «tu ciudad»), `MatchDemo`, `ListaEspera` y `Faq`.
+ * (movimiento), `Hero` (buscador, selector y ruta dorada), `MatchDemo` (mazo
+ * swipeable con compatibilidad e intención privada), `MapaExpansion` (olas,
+ * filtro, búsqueda y «tu ciudad»), `CozyComunidad` (Cozy, círculos y
+ * encuentros), `ListaEspera` y `Faq`.
  *
- * `ciudades` permite pasar cifras reales (`espera`, `circulos`). Sin ellas no
- * se muestra ningún número: mejor una ciudad «En formación» que una cifra
- * inventada.
+ * `ciudades` y `conteos` permiten pasar cifras reales. Sin ellas no se muestra
+ * ningún número: mejor una ciudad «En formación» que una cifra inventada.
  */
 import { ciudadesBase, type Ciudad } from "./landing-data";
+import { CozyComunidad } from "./cozy-comunidad";
 import { Faq } from "./faq";
 import { Hero } from "./hero";
 import { ListaEspera } from "./lista-espera";
@@ -17,7 +19,7 @@ import { MapaExpansion } from "./mapa";
 import { MatchDemo } from "./match-demo";
 import { ScrollFx } from "./scroll-fx";
 import { ProveedorSeleccion } from "./seleccion";
-import { Academia, Cierre, Circulos, CozyIA, Manifiesto, Nav, Pie } from "./secciones";
+import { Academia, Cierre, Circulos, Manifiesto, Nav, Pie } from "./secciones";
 
 export type RedHolisticaProps = {
   /** Ciudades con datos reales; por defecto, las sembradas sin cifras. */
@@ -51,10 +53,10 @@ export default function RedHolistica({
         <main id="contenido">
           <Hero />
           <Manifiesto />
-          <MatchDemo />
+          <MatchDemo conteos={conteos} />
           <MapaExpansion ciudades={ciudades} conteos={conteos} />
           <Circulos />
-          <CozyIA />
+          <CozyComunidad />
           <Academia />
           <ListaEspera />
           <Faq />

@@ -18,14 +18,17 @@ export function DashboardSidebar({
   homeHref,
   open,
   onClose,
+  holisticEnabled = true,
 }: {
   currentRole: Role;
   homeHref: string;
   open: boolean;
   onClose: () => void;
+  /** `FEATURE_DK_HOLISTIC_LANDING` resuelto en el servidor (layout). */
+  holisticEnabled?: boolean;
 }) {
   const pathname = usePathname();
-  const sections = getNavigationForRole(currentRole);
+  const sections = getNavigationForRole(currentRole, { holisticEnabled });
   const roleConfig = ROLE_PERMISSIONS[currentRole];
 
   return (
@@ -74,28 +77,45 @@ export function DashboardSidebar({
               {section.title}
             </h2>
             <ul className="space-y-0.5">
-              {section.items.map(({ label, href, icon: Icon }) => {
+              {section.items.map(({ label, href, icon: Icon, public: esPublico }) => {
                 const active = isNavItemActive(pathname, href);
+                const className = `group relative flex items-center gap-3 rounded-2xl px-3 py-2 text-[13px] transition-colors ${
+                  active
+                    ? "bg-gradient-to-r from-[#d6b377] to-dk-oro font-semibold text-dk-cafe shadow-[0_12px_24px_-18px_rgba(150,105,40,.9)]"
+                    : "text-dk-humo hover:bg-dk-arena/70 hover:text-dk-cafe"
+                }`;
+                const contenido = (
+                  <>
+                    <Icon
+                      size={17}
+                      strokeWidth={1.6}
+                      className={active ? "text-dk-cafe" : "text-dk-oro-tinta/70 transition-colors group-hover:text-dk-oro-tinta"}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{label}</span>
+                  </>
+                );
                 return (
                   <li key={href}>
-                    <Link
-                      href={href}
-                      onClick={onClose}
-                      aria-current={active ? "page" : undefined}
-                      className={`group relative flex items-center gap-3 rounded-2xl px-3 py-2 text-[13px] transition-colors ${
-                        active
-                          ? "bg-gradient-to-r from-[#d6b377] to-dk-oro font-semibold text-dk-cafe shadow-[0_12px_24px_-18px_rgba(150,105,40,.9)]"
-                          : "text-dk-humo hover:bg-dk-arena/70 hover:text-dk-cafe"
-                      }`}
-                    >
-                      <Icon
-                        size={17}
-                        strokeWidth={1.6}
-                        className={active ? "text-dk-cafe" : "text-dk-oro-tinta/70 transition-colors group-hover:text-dk-oro-tinta"}
-                        aria-hidden="true"
-                      />
-                      <span className="truncate">{label}</span>
-                    </Link>
+                    {esPublico ? (
+                      <a
+                        href={href}
+                        onClick={onClose}
+                        aria-current={active ? "page" : undefined}
+                        className={className}
+                      >
+                        {contenido}
+                      </a>
+                    ) : (
+                      <Link
+                        href={href}
+                        onClick={onClose}
+                        aria-current={active ? "page" : undefined}
+                        className={className}
+                      >
+                        {contenido}
+                      </Link>
+                    )}
                   </li>
                 );
               })}

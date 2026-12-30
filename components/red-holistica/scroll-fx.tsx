@@ -25,7 +25,9 @@ export function ScrollFx() {
     if (!raiz) return undefined;
 
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const escritorio = window.matchMedia("(min-width: 768px)");
+    /* El anclado horizontal solo en escritorio ancho; en 768px (tablet) el
+       carrusel con snap evita que la sección oscura se recorte o quede vacía. */
+    const escritorio = window.matchMedia("(min-width: 1024px)");
     const aplicarReduce = () => raiz.classList.toggle("rh-rm", reduce.matches);
     aplicarReduce();
     raiz.classList.add("rh-js");
@@ -97,12 +99,26 @@ export function ScrollFx() {
         const pista = seccion.querySelector<HTMLElement>("[data-hz-pista]");
         const visor = seccion.querySelector<HTMLElement>("[data-hz-visor]");
         if (!pista || !visor) continue;
-        if (!anclar) {
+        if (!anclar || seccion.dataset.nopin === "1") {
           pista.style.transform = "";
           seccion.style.setProperty("--k", "0");
           continue;
         }
-        const arriba = seccion.getBoundingClientRect().top + y;
+        /* Si un ancestro rompe `position: sticky`, se desactiva el anclado y
+           queda el carrusel (evita bloques oscuros vacíos al hacer scroll). */
+        const caja = seccion.getBoundingClientRect();
+        if (caja.top < -30 && caja.bottom > window.innerHeight + 30) {
+          const pegado = seccion.firstElementChild?.getBoundingClientRect().top ?? 0;
+          const fallos = Number(seccion.dataset.fallos ?? 0) + (Math.abs(pegado) > 4 ? 1 : 0);
+          seccion.dataset.fallos = String(fallos);
+          if (fallos > 6) {
+            seccion.dataset.nopin = "1";
+            seccion.style.removeProperty("--alto-hz");
+            pista.style.transform = "";
+            continue;
+          }
+        }
+        const arriba = caja.top + y;
         const disponible = Math.max(1, seccion.offsetHeight - window.innerHeight);
         const k = Math.min(1, Math.max(0, (y - arriba) / disponible));
         const sobra = Math.max(0, pista.scrollWidth - visor.clientWidth);
