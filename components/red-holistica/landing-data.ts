@@ -122,10 +122,12 @@ export const copy = {
   nav: {
     items: [
       ["Manifiesto", "#manifiesto"],
-      ["Cómo funciona", "#como-funciona"],
+      ["Match", "#como-funciona"],
+      ["Casas", "#casas"],
       ["Ciudades", "#ciudades"],
-      ["Círculos", "#circulos"],
+      ["Constelación", "#constelacion"],
       ["Cozy", "#cozy"],
+      ["Únete", "#profesionales"],
     ] as [string, string][],
     cta: "Lista de espera",
     /** Enlace de regreso al sitio principal. */

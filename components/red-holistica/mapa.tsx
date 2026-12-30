@@ -17,6 +17,7 @@
  *   el scroll vertical ni deja bloques oscuros vacíos.
  */
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { copyEcosistema } from "./ecosistema-data";
 import {
   buscarCiudad,
   claveConteo,
@@ -173,6 +174,12 @@ export function MapaExpansion({
           </div>
         </div>
 
+        <ul className="rh-hz-nodos" aria-label={copyEcosistema.nodos.titulo}>
+          <li><b>{copyEcosistema.nodos.casa}</b><span>{copyEcosistema.nodos.casaD}</span></li>
+          <li><b>{copyEcosistema.nodos.evento}</b><span>{copyEcosistema.nodos.eventoD}</span></li>
+          <li><b>{copyEcosistema.nodos.espera}</b><span>{copyEcosistema.nodos.esperaD}</span></li>
+        </ul>
+
         <ul className="rh-hz-olas" aria-label={m.olaPrefijo}>
           {m.olasRuta.map((ola) => (
             <li key={ola.id} className={region !== "todas" && regiones[ola.id - 1]?.id !== region ? "is-dim" : undefined}>
@@ -248,6 +255,12 @@ export function MapaExpansion({
                     <button type="button" onClick={() => elegirCiudad(null)}>
                       {m.tuCiudad.quitar}
                     </button>
+                    <a
+                      href="#profesionales"
+                      onClick={() => elegirCiudad(tuCiudad)}
+                    >
+                      Proponer casa holística en {tuCiudad.nombre}
+                    </a>
                   </div>
                 </article>
               </li>

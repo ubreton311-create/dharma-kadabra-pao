@@ -15,11 +15,12 @@
  * las fechas/cupos se declaran ilustrativos hasta que existan datos reales.
  */
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { cargasCozy, copyEcosistema, type CargaCozy } from "./ecosistema-data";
 import { ciudadesBase, copy, circulosDemo, type CirculoDemo } from "./landing-data";
 import { useSeleccion } from "./seleccion";
 import { Check } from "./simbolos";
 
-type Mensaje = { de: "yo" | "cozy"; t: string; fuentes?: string[] };
+type Mensaje = { de: "yo" | "cozy"; t: string; fuentes?: string[]; sugerencia?: CargaCozy["sugerencia"] };
 type Pestaña = "cozy" | "circulos" | "encuentros";
 
 /** Hora de pared en una zona IANA → instante UTC (sin librerías). */
@@ -139,6 +140,31 @@ export function CozyComunidad({ circulos = circulosDemo }: { circulos?: CirculoD
     );
   }
 
+  /** Selecciona una carga: Cozy responde con calidez y sugiere un nodo semilla. */
+  function elegirCarga(id: string) {
+    const carga = cargasCozy.find((x) => x.id === id);
+    if (!carga) return;
+    setChat((prev) => [...prev, { de: "yo", t: carga.etiqueta }]);
+    setEscribiendo(true);
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (temporizador.current) clearTimeout(temporizador.current);
+    temporizador.current = setTimeout(
+      () => {
+        setEscribiendo(false);
+        setChat((prev) => [
+          ...prev,
+          {
+            de: "cozy",
+            t: carga.respuesta,
+            fuentes: [copyEcosistema.casas.semilla, copyEcosistema.cargas.nota],
+            sugerencia: carga.sugerencia,
+          },
+        ]);
+      },
+      reduce ? 0 : 850,
+    );
+  }
+
   function teclasPestana(evento: KeyboardEvent<HTMLDivElement>) {
     const ids = z.tabs.map(([id]) => id);
     const pos = ids.indexOf(pestana);
@@ -206,6 +232,19 @@ export function CozyComunidad({ circulos = circulosDemo }: { circulos?: CirculoD
             aria-labelledby="rh-tab-cozy"
             hidden={pestana !== "cozy"}
           >
+            <div className="rh-cargas">
+              <h3 className="rh-serif rh-sub-t">{copyEcosistema.cargas.ceja}</h3>
+              <p className="rh-mini-t">{copyEcosistema.cargas.sub}</p>
+              <div className="rh-cargas-chips" role="group" aria-label={copyEcosistema.cargas.ceja}>
+                {cargasCozy.map((carga) => (
+                  <button key={carga.id} type="button" className="rh-carga" onClick={() => elegirCarga(carga.id)}>
+                    {carga.etiqueta}
+                  </button>
+                ))}
+              </div>
+              <p className="rh-cargas-nota">{copyEcosistema.cargas.nota}</p>
+            </div>
+
             <div
               className="rh-chat-log"
               ref={fin}
@@ -228,6 +267,26 @@ export function CozyComunidad({ circulos = circulosDemo }: { circulos?: CirculoD
                       {m.fuentes.map((fuente) => (
                         <span key={fuente}>{fuente}</span>
                       ))}
+                    </div>
+                  )}
+                  {m.sugerencia && (
+                    <div className="rh-sug-nodo">
+                      <span className="rh-mini-t">{copyEcosistema.cargas.sugerenciaT}</span>
+                      <b className="rh-serif">{m.sugerencia.titulo}</b>
+                      <small>{m.sugerencia.detalle}</small>
+                      {m.sugerencia.destino === "#cozy" ? (
+                        <button
+                          type="button"
+                          className="rh-enlace rh-enlace-btn"
+                          onClick={() => setPestana("circulos")}
+                        >
+                          {copyEcosistema.cargas.verCirculos}
+                        </button>
+                      ) : (
+                        <a className="rh-enlace" href={m.sugerencia.destino}>
+                          {copyEcosistema.cargas.verCasa}
+                        </a>
+                      )}
                     </div>
                   )}
                 </div>
