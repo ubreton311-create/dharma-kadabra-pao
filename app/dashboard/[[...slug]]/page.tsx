@@ -20,6 +20,7 @@ import PagosPage from "../pagos/view";
 import PerfilPage from "../perfil/view";
 import PlanesDashboardPage from "../planes/view";
 import PosPage from "../pos/view";
+import RedHolisticaPanelPage from "../red-holistica/view";
 import RedesPage from "../redes/view";
 import ReportesDashboardPage from "../reportes/view";
 import RunasPage from "../runas/view";
@@ -93,6 +94,8 @@ export default async function DashboardRouter({
       return <PerfilPage />;
     case "pos":
       return <PosPage />;
+    case "red-holistica":
+      return <RedHolisticaPanelPage />;
     case "redes":
       return <RedesPage />;
     case "reportes":

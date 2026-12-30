@@ -168,7 +168,8 @@ export type ApiResource =
   | "availability"
   | "analytics"
   | "memberships"
-  | "community";
+  | "community"
+  | "holisticaAdmin";
 
 /**
  * Matriz de autorización de la API: recurso → método HTTP → roles permitidos.
@@ -265,6 +266,14 @@ export const API_PERMISSIONS: Record<ApiResource, Partial<Record<ApiAction, read
     // La pide la clienta desde su cuenta; el cobro manual lo registra ADMIN.
     POST: ["CLIENT"],
     PATCH: ["ADMIN"],
+  },
+  // PR 2 · Operación del ecosistema holístico (/dashboard/red-holistica).
+  // Solo el equipo técnico y la administradora; las colaboradoras no ven el
+  // panel ni los datos de contacto de solicitantes y reservas.
+  holisticaAdmin: {
+    GET: ["ADMIN", "ENGINEER"],
+    POST: ["ADMIN", "ENGINEER"],
+    PATCH: ["ADMIN", "ENGINEER"],
   },
   community: {
     // Operación de la comunidad (Apéndice §8): invitaciones, lista de espera,

@@ -9,6 +9,7 @@
  * experiencias, círculos y profesionales SEMILLA de cada ciudad.
  */
 import { useMemo, useState } from "react";
+import type { CasaPublica, ExperienciaPublica } from "../../lib/holistica/ecosistema";
 import {
   casasSemilla,
   coincideTexto,
@@ -40,15 +41,29 @@ type Resultado = {
   etiquetas: string[];
 };
 
-export function Constelacion() {
+export function Constelacion({
+  casas = [],
+  experiencias = [],
+  datosReales = false,
+}: {
+  /** Casas ACTIVE y experiencias PUBLICadas leídas de Postgres. */
+  casas?: CasaPublica[];
+  experiencias?: ExperienciaPublica[];
+  datosReales?: boolean;
+}) {
   const c = copyEcosistema.constelacion;
   const [consulta, setConsulta] = useState("");
   const [ciudadFiltro, setCiudadFiltro] = useState("todas");
   const [activo, setActivo] = useState<string | null>(null);
 
+  const hayReales = datosReales && (casas.length > 0 || experiencias.length > 0);
   const ciudades = useMemo(
-    () => Array.from(new Set([...casasSemilla.map((x) => x.ciudad), ...profesionalesSemilla.map((x) => x.ciudad)])).sort(),
-    [],
+    () => Array.from(new Set([
+      ...(hayReales
+        ? [...casas.map((x) => x.ciudad), ...experiencias.map((x) => x.ciudad)]
+        : [...casasSemilla.map((x) => x.ciudad), ...profesionalesSemilla.map((x) => x.ciudad)]),
+    ])).sort(),
+    [hayReales, casas, experiencias],
   );
 
   const Practicas = nodosConstelacion.filter((n) => n.categoria === "practica");
@@ -59,6 +74,42 @@ export function Constelacion() {
   const resultados = useMemo<Resultado[]>(() => {
     const enCiudad = (nombreCiudad: string) => ciudadFiltro === "todas" || ciudadFiltro === nombreCiudad;
     const out: Resultado[] = [];
+
+    /* PR 2: con registros reales, la constelación conecta a casas y
+       experiencias publicadas; las semillas solo quedan si no hay base. */
+    if (hayReales) {
+      for (const casa of casas) {
+        if (!enCiudad(casa.ciudad)) continue;
+        const etiquetas = [...casa.practicas, ...casa.necesidades, casa.tipo, casa.nombre];
+        if (coincideTexto(etiquetas, termino)) {
+          out.push({
+            id: casa.id,
+            tipo: "casa",
+            titulo: casa.nombre,
+            lugar: `${casa.ciudad}, ${casa.pais}`,
+            detalle: `${casa.esDemo ? copyEcosistema.casas.semilla : copyEcosistema.casas.real} · ${casa.anfitriona || "anfitriona por confirmar"} · cupo ${casa.capacidad}`,
+            destino: "#casas",
+            etiquetas: [...casa.practicas, ...casa.necesidades],
+          });
+        }
+      }
+      for (const exp of experiencias) {
+        if (!enCiudad(exp.ciudad)) continue;
+        const etiquetas = [...exp.practicas, ...exp.necesidades, exp.tipo, exp.titulo, exp.casaNombre];
+        if (coincideTexto(etiquetas, termino)) {
+          out.push({
+            id: exp.id,
+            tipo: "casa",
+            titulo: `${exp.casaNombre || exp.ciudad} · ${exp.titulo}`,
+            lugar: `${exp.ciudad}, ${exp.pais}`,
+            detalle: `${exp.esDemo ? copyEcosistema.casas.semilla : copyEcosistema.casas.real} · ${exp.cupoRestante} de ${exp.cupoMax} lugares libres`,
+            destino: "#casas",
+            etiquetas: [...exp.practicas, ...exp.necesidades],
+          });
+        }
+      }
+      return out;
+    }
 
     for (const casa of casasSemilla) {
       if (!enCiudad(casa.ciudad)) continue;
@@ -109,7 +160,7 @@ export function Constelacion() {
       }
     }
     return out;
-  }, [ciudadFiltro, termino]);
+  }, [ciudadFiltro, termino, hayReales, casas, experiencias]);
 
   const tipoLabel = { casa: c.tipoCasa, circulo: c.tipoCirculo, profesional: c.tipoProfesional };
 

@@ -11,7 +11,10 @@
  *
  * `ciudades` y `conteos` permiten pasar cifras reales. Sin ellas no se muestra
  * ningún número: mejor una ciudad «En formación» que una cifra inventada.
+ * PR 2 añade `casas`/`experiencias`/`datosReales`: con registros PUBLICados el
+ * hub muestra cupos y fechas de verdad; sin base conserva las semillas.
  */
+import type { CasaPublica, ExperienciaPublica } from "../../lib/holistica/ecosistema";
 import { ciudadesBase, type Ciudad } from "./landing-data";
 import { CasasYExperiencias } from "./casas-experiencias";
 import { Constelacion } from "./constelacion";
@@ -35,6 +38,11 @@ export type RedHolisticaProps = {
    * un mapa vacío = lectura real sin registros todavía.
    */
   conteos?: Record<string, number>;
+  /** PR 2: catálogo real leído en el servidor; vacío = semillas honestas. */
+  casas?: CasaPublica[];
+  experiencias?: ExperienciaPublica[];
+  /** `true` solo cuando la lectura de Postgres fue real. */
+  datosReales?: boolean;
   conNav?: boolean;
   conFooter?: boolean;
 };
@@ -42,6 +50,9 @@ export type RedHolisticaProps = {
 export default function RedHolistica({
   ciudades = ciudadesBase,
   conteos,
+  casas = [],
+  experiencias = [],
+  datosReales = false,
   conNav = true,
   conFooter = true,
 }: RedHolisticaProps) {
@@ -60,9 +71,9 @@ export default function RedHolistica({
           <Manifiesto />
           <MatchDemo conteos={conteos} />
           <MapaExpansion ciudades={ciudades} conteos={conteos} />
-          <CasasYExperiencias />
+          <CasasYExperiencias experiencias={experiencias} datosReales={datosReales} />
           <Circulos />
-          <Constelacion />
+          <Constelacion casas={casas} experiencias={experiencias} datosReales={datosReales} />
           <CozyComunidad />
           <Academia />
           <UnirseComoCasa />
