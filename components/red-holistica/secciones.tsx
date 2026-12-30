@@ -10,7 +10,7 @@
  */
 import Link from "next/link";
 import { config, copy } from "./landing-data";
-import { Check, Flecha } from "./simbolos";
+import { Flecha } from "./simbolos";
 
 const ROMANOS = ["I", "II", "III", "IV"];
 
@@ -116,75 +116,6 @@ export function Circulos() {
           </li>
         ))}
       </ul>
-    </section>
-  );
-}
-
-/* --------------------------------- cozy ---------------------------------- */
-
-export function CozyIA() {
-  const z = copy.cozy;
-  return (
-    <section id="cozy" className="rh-sec rh-tinta" aria-labelledby="rh-h-cozy">
-      <div className="rh-cont rh-dos">
-        <div data-rv>
-          <p className="rh-ceja rh-ceja-claro">
-            <i aria-hidden="true" />
-            {z.ceja}
-          </p>
-          <h2 id="rh-h-cozy" className="rh-serif rh-h2">
-            {z.h2}
-          </h2>
-          <p className="rh-parrafo-c">{z.p}</p>
-          <ul className="rh-limites">
-            {z.limites.map((limite) => (
-              <li key={limite}>
-                <Check />
-                {limite}
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div
-          className="rh-chat"
-          data-rv
-          style={{ ["--d" as string]: "120ms" }}
-          role="group"
-          aria-label="Ejemplo de conversación con Cozy"
-        >
-          <div className="rh-chat-cab">
-            <span className="rh-avatar" aria-hidden="true">
-              ✦
-            </span>
-            <b className="rh-serif">Cozy</b>
-            <small>{z.nota}</small>
-          </div>
-
-          {z.chat.map(([quien, texto], i) => (
-            <p key={i} className={`rh-burbuja ${quien === "yo" ? "rh-b-yo" : "rh-b-cozy"}`}>
-              {texto}
-            </p>
-          ))}
-
-          <div className="rh-fuentes" aria-label="Fuentes">
-            {z.fuentes.map((fuente) => (
-              <span key={fuente}>{fuente}</span>
-            ))}
-          </div>
-
-          <fieldset className="rh-priv">
-            <legend>{z.privTit}</legend>
-            {z.privacidad.map((texto, i) => (
-              <label key={texto}>
-                <input type="checkbox" defaultChecked={i === 1} />
-                <span className="rh-sw" aria-hidden="true" />
-                {texto}
-              </label>
-            ))}
-          </fieldset>
-        </div>
-      </div>
     </section>
   );
 }

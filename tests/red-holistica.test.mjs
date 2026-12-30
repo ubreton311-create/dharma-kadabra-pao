@@ -34,9 +34,8 @@ const {
   registroHolisticoSchema,
 } = await import("../lib/holistica/waitlist.ts");
 
-const { copy, ciudadesBase, config, perfilesDemo } = await import(
-  "../components/red-holistica/landing-data.ts"
-);
+const { copy, ciudadesBase, config, perfilesDemo, rutaHero, circulosDemo, normalizar, buscarCiudad } =
+  await import("../components/red-holistica/landing-data.ts");
 
 const VALIDO = {
   nombre: "Ana",
@@ -214,7 +213,19 @@ test("el copy no inventa cifras y cubre las cuatro intenciones", () => {
   assert.deepEqual(INTENCIONES_HOLISTICAS, ["amor", "tribu", "proposito", "sanacion"]);
   for (const intencion of INTENCIONES_HOLISTICAS) {
     assert.ok(copy.intenciones[intencion].t.length > 3);
-    assert.equal(perfilesDemo[intencion].length, 3);
+    // Mazo swipeable: al menos 3 perfiles por intención, todos con perfil holístico completo.
+    assert.ok(perfilesDemo[intencion].length >= 3);
+    for (const perfil of perfilesDemo[intencion]) {
+      assert.ok(perfil.nombre.length > 1);
+      assert.ok(perfil.ciudad.length > 1);
+      assert.ok(perfil.pais.length > 1);
+      assert.ok(perfil.momento.length > 3);
+      assert.ok(perfil.practicas.length >= 2);
+      assert.ok(perfil.frase.length > 10);
+      for (const dim of ["valores", "practicas", "ciudad", "ritmo"]) {
+        assert.ok([1, 2, 3].includes(perfil.compat[dim]), `${perfil.nombre} necesita compat.${dim}`);
+      }
+    }
   }
   // Cuatro olas: México semilla (con Rosarito, Ensenada y Mérida),
   // Latinoamérica (con Santiago, Viña del Mar y Lima), Norteamérica y Europa.
@@ -287,4 +298,70 @@ test("la página está detrás del flag y Home solo la enlaza cuando está encen
   assert.ok(widget.includes('"/red-holistica"'));
   assert.ok(widget.includes('"/conexiones"'));
   assert.ok(widget.includes("LANDINGS_SIN_WIDGET"));
+});
+
+/* ------------------- escala de red y artefactos --------------------------- */
+
+test("el FAQ tiene seis preguntas con respuesta real y sin texto corrupto", () => {
+  assert.equal(copy.faq.items.length, 6);
+  for (const [pregunta, respuesta] of copy.faq.items) {
+    assert.ok(pregunta.includes("?"), `falta signo de pregunta en ${pregunta}`);
+    assert.ok(respuesta.length > 60, `respuesta demasiado corta en ${pregunta}`);
+    assert.ok(!/[\u4e00-\u9fff]|H₂|□|▯/.test(`${pregunta} ${respuesta}`));
+  }
+  const faq = readFileSync(new URL("faq.tsx", CARPETA), "utf8");
+  assert.ok(faq.includes("aria-expanded"));
+  assert.ok(faq.includes('role="region"'));
+});
+
+test("el mazo de match ofrece intención privada, compatibilidad y lista por ciudad", () => {
+  const mazo = readFileSync(new URL("match-demo.tsx", CARPETA), "utf8");
+  assert.ok(mazo.includes(copy.como.especial));
+  assert.ok(mazo.includes(copy.como.pasar));
+  assert.ok(mazo.includes(copy.como.interes));
+  assert.ok(mazo.includes("c.mutuoT"));
+  assert.ok(mazo.includes("setPointerCapture"));
+  assert.ok(mazo.includes("rh:tab"));
+  assert.ok(mazo.includes("enFormacionConteo"));
+  assert.ok(mazo.includes("seDeLasPrimeras"));
+});
+
+test("Cozy, círculos y encuentros conviven como comunidad viva con memoria opt-in", () => {
+  const c = copy.cozy;
+  assert.deepEqual(c.tabs.map(([id]) => id), ["cozy", "circulos", "encuentros"]);
+  assert.equal(c.guion.length, 3);
+  const showcase = readFileSync(
+    new URL("cozy-comunidad.tsx", CARPETA),
+    "utf8",
+  );
+  assert.ok(showcase.includes('role="tablist"'));
+  assert.ok(showcase.includes('role="switch"'));
+  assert.ok(showcase.includes("rh:tab"));
+  for (const circulo of circulosDemo) {
+    assert.ok(circulo.tam >= 6 && circulo.tam <= 10);
+    assert.ok(circulo.ocupados < circulo.tam);
+  }
+});
+
+test("la ruta dorada cubre las cuatro olas y el buscador normaliza sin acentos", () => {
+  const nombres = rutaHero.map((n) => normalizar(n.nombre));
+  for (const obligada of ["tijuana", "rosarito", "merida", "santiago", "vina del mar", "miami", "madrid", "mundo"]) {
+    assert.ok(nombres.includes(obligada), `falta el hub ${obligada} en la ruta`);
+  }
+  assert.deepEqual([...new Set(rutaHero.map((n) => n.ola))].sort(), [1, 2, 3, 4, 5]);
+  assert.equal(buscarCiudad("MERIDA")?.id, "merida");
+  assert.equal(buscarCiudad("viña del mar")?.id, "vina-del-mar");
+  assert.equal(buscarCiudad("TIJUANA")?.id, "tijuana");
+});
+
+test("Red Holística está en la navegación del Dashboard junto al Inicio", () => {
+  const nav = readFileSync(new URL("../lib/navigation.ts", import.meta.url), "utf8");
+  const inicio = nav.indexOf('href: "/dashboard"');
+  const red = nav.indexOf('href: "/red-holistica"');
+  assert.ok(inicio > 0 && red > inicio, "Red Holística debe ir justo después del Inicio");
+  const shell = readFileSync(
+    new URL("../components/dashboard/dashboard-shell.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.ok(shell.includes("holisticEnabled"));
 });

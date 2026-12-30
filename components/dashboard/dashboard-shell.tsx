@@ -93,7 +93,13 @@ export function DashboardShell({
         />
       )}
 
-      <DashboardSidebar currentRole={currentRole} homeHref={homeHref} open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <DashboardSidebar
+        currentRole={currentRole}
+        homeHref={homeHref}
+        open={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+        holisticEnabled={holisticEnabled}
+      />
 
       <div className="relative min-h-screen lg:pl-[296px]">
         <DashboardTopbar

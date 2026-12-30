@@ -52,6 +52,10 @@ function rutaPath(puntos: { x: number; y: number }[]): string {
 }
 
 const PUNTOS_RUTA = rutaPath(rutaHero.map(({ x, y }) => ({ x, y })));
+/** Trazos por ola para reforzar el recorrido dorado América → Mundo. */
+const SEGMENTOS_OLA: { id: string; d: string; ola: number }[] = rutaHero
+  .slice(0, -1)
+  .map((a, i) => ({ id: a.id, d: rutaPath([a, rutaHero[i + 1]]), ola: a.ola }));
 
 /** Motas de la constelación: decorativas, posiciones fijas. */
 const MOTAS: [number, number, number][] = [
@@ -148,7 +152,16 @@ export function Hero() {
               aria-hidden="true"
               focusable="false"
             >
+              <path d={PUNTOS_RUTA} className="rh-lienzo-halo" vectorEffect="non-scaling-stroke" />
               <path d={PUNTOS_RUTA} className="rh-lienzo-trazo" vectorEffect="non-scaling-stroke" />
+              {SEGMENTOS_OLA.map((seg) => (
+                <path
+                  key={seg.id}
+                  d={seg.d}
+                  className={`rh-lienzo-seg rh-lienzo-seg-${seg.ola}`}
+                  vectorEffect="non-scaling-stroke"
+                />
+              ))}
               {MOTAS.map(([x, y, r]) => (
                 <circle key={`${x}-${y}`} cx={x} cy={y} r={r} className="rh-lienzo-mota" />
               ))}
@@ -161,6 +174,8 @@ export function Hero() {
                   <li
                     key={nodo.id}
                     className={encendido ? "rh-nodo-ciudad is-on" : "rh-nodo-ciudad"}
+                    data-lado={nodo.lado}
+                    data-ola={nodo.ola}
                     style={{ ["--x" as string]: `${nodo.x}%`, ["--y" as string]: `${nodo.y}%` }}
                   >
                     <span className="rh-nodo-punto" aria-hidden="true" />

@@ -14,6 +14,7 @@ import {
   BarChart3,
   BookOpen,
   CalendarDays,
+  Compass,
   Cpu,
   CreditCard,
   Crown,
@@ -53,6 +54,10 @@ export interface NavItem {
   badge?: string;
   /** Restricción de presentación: si se define, solo estos roles lo ven. */
   roles?: Role[];
+  /** Enlace público dentro del mismo sitio: no pasa por el RBAC del dashboard. */
+  public?: boolean;
+  /** Solo visible cuando `FEATURE_DK_HOLISTIC_LANDING` está encendido. */
+  holistic?: boolean;
 }
 
 export interface NavGroup {
@@ -80,6 +85,14 @@ export const DASHBOARD_NAVIGATION: NavGroup[] = [
         icon: LayoutDashboard,
         description: "KPIs, accesos rápidos y actividad del día.",
         roles: ["ADMIN", "ENGINEER"],
+      },
+      {
+        label: "Red Holística",
+        href: "/red-holistica",
+        icon: Compass,
+        description: "Conexiones conscientes por intención · América al mundo.",
+        public: true,
+        holistic: true,
       },
     ],
   },
@@ -313,7 +326,13 @@ const ROLE_NAV_EXCLUSIONS: Partial<Record<Role, string[]>> = {
   CLIENT: ["/dashboard"],
 };
 
-function isItemVisibleForRole(item: NavItem, role: Role): boolean {
+function isItemVisibleForRole(
+  item: NavItem,
+  role: Role,
+  holisticEnabled = true,
+): boolean {
+  if (item.holistic && !holisticEnabled) return false;
+  if (item.public) return true;
   if (item.roles && !item.roles.includes(role)) return false;
   if (ROLE_NAV_EXCLUSIONS[role]?.includes(item.href)) return false;
   return ROLE_PERMISSIONS[role].isAllowed(item.href);
@@ -323,12 +342,16 @@ function isItemVisibleForRole(item: NavItem, role: Role): boolean {
  * Construye el menú del rol: filtra entradas por permisos + curación,
  * aplica etiquetas por rol y descarta los grupos vacíos.
  */
-export function getNavigationForRole(role: Role): NavGroup[] {
+export function getNavigationForRole(
+  role: Role,
+  options: { holisticEnabled?: boolean } = {},
+): NavGroup[] {
   const labels = ROLE_LABEL_OVERRIDES[role] ?? {};
+  const holisticEnabled = options.holisticEnabled ?? true;
   return DASHBOARD_NAVIGATION.map((group) => ({
     title: group.title,
     items: group.items
-      .filter((item) => isItemVisibleForRole(item, role))
+      .filter((item) => isItemVisibleForRole(item, role, holisticEnabled))
       .map((item) => ({ ...item, label: labels[item.href] ?? item.label })),
   })).filter((group) => group.items.length > 0);
 }
@@ -341,8 +364,12 @@ export function isNavItemActive(pathname: string, href: string): boolean {
 }
 
 /** Devuelve la entrada del menú que corresponde a la ruta actual (o null). */
-export function findActiveNavItem(role: Role, pathname: string): NavItem | null {
-  for (const group of getNavigationForRole(role)) {
+export function findActiveNavItem(
+  role: Role,
+  pathname: string,
+  options: { holisticEnabled?: boolean } = {},
+): NavItem | null {
+  for (const group of getNavigationForRole(role, options)) {
     for (const item of group.items) {
       if (isNavItemActive(pathname, item.href)) return item;
     }
