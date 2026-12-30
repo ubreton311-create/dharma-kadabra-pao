@@ -21,6 +21,8 @@ import RedHolistica from "@/components/red-holistica/red-holistica";
 import { ciudadesBase } from "@/components/red-holistica/landing-data";
 import { featureEnabled } from "@/lib/features";
 import { leerDatosHub } from "@/lib/holistica/servidor";
+import { leerMazoMatch } from "@/lib/holistica/match-servidor";
+import { getCustomerPrincipal } from "@/lib/rbac";
 import { pageMetadata } from "@/lib/seo";
 import "@/components/red-holistica/red-holistica.css";
 
@@ -38,7 +40,11 @@ export const metadata: Metadata = pageMetadata({
 export default async function RedHolisticaPage() {
   if (!featureEnabled("FEATURE_DK_HOLISTIC_LANDING")) notFound();
 
-  const datos = await leerDatosHub();
+  const sesion = await getCustomerPrincipal().catch(() => null);
+  const [datos, mazo] = await Promise.all([
+    leerDatosHub(),
+    leerMazoMatch({ intencion: "amor", customerId: sesion?.kind === "customer" ? sesion.id : null }),
+  ]);
 
   return (
     <RedHolistica
@@ -47,6 +53,7 @@ export default async function RedHolisticaPage() {
       casas={datos.casas}
       experiencias={datos.experiencias}
       datosReales={datos.disponible}
+      mazoInicial={mazo}
     />
   );
 

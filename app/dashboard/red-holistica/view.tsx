@@ -12,6 +12,7 @@ import { Compass, Database } from "lucide-react";
 import { RedHolisticaPanel } from "../../../components/dashboard/red-holistica-panel";
 import { Stat, StatGrid } from "../../../components/dashboard/stat";
 import { aPanelVista } from "../../../lib/holistica/panel-view";
+import { leerPanelMatch } from "../../../lib/holistica/match-servidor";
 import { cargarDbEcosistema, leerPanelHolistico } from "../../../lib/holistica/servidor";
 import { contarInteresadasPorCiudad, type ListaEsperaDb } from "../../../lib/holistica/waitlist";
 import { DASHBOARD_HOME_BY_ROLE, getStaffPrincipal } from "../../../lib/rbac";
@@ -29,7 +30,7 @@ export default async function RedHolisticaPanelPage() {
     redirect(DASHBOARD_HOME_BY_ROLE[staff.role]);
   }
 
-  const [panel, db] = await Promise.all([leerPanelHolistico(), cargarDbEcosistema()]);
+  const [panel, db, match] = await Promise.all([leerPanelHolistico(), cargarDbEcosistema(), leerPanelMatch()]);
   let conteos: Awaited<ReturnType<typeof contarInteresadasPorCiudad>> = null;
   if (db) {
     try {
@@ -84,10 +85,11 @@ export default async function RedHolisticaPanelPage() {
         <Stat label="Experiencias" value={vista.experiencias.length} hint={`${vista.experiencias.filter((e) => e.estado === "PUBLISHED").length} publicadas`} />
         <Stat label="Solicitudes" value={vista.solicitudes.length} hint={`${pendientes} por revisar`} tone={pendientes > 0 ? "warn" : "plain"} />
         <Stat label="Reservas" value={vista.reservas.length} hint={`${porConfirmar} por confirmar`} tone={porConfirmar > 0 ? "warn" : "plain"} />
+        <Stat label="Matches mutuos" value={match.metricas?.mutuos ?? null} hint="Consentimiento recíproco" tone="gold" />
       </StatGrid>
 
       <section aria-label="Panel del ecosistema" className="min-w-0">
-        <RedHolisticaPanel panel={vista} rol={staff.role} />
+        <RedHolisticaPanel panel={vista} rol={staff.role} match={match} />
       </section>
 
       <p className="flex items-start gap-2 rounded-[22px] border border-dk-linea bg-white/60 px-5 py-4 text-[12px] leading-relaxed text-dk-humo">

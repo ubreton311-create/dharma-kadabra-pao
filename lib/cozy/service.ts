@@ -478,6 +478,8 @@ export async function enviarMensaje(
     memorias: readonly string[];
     ragEnabled?: boolean;
     consultaRag?: string;
+    /** Contexto de la red presencial REAL (PR 3); vacío = no se inyecta nada. */
+    contextoRed?: string;
   },
   now: Date = new Date(),
   db: CozyDb = prismaDb(),
@@ -519,7 +521,11 @@ export async function enviarMensaje(
   });
 
   const mensajesPrompt: MensajeChat[] = [
-    { role: "system", content: SYSTEM_PROMPT_COZY + bloqueMemoria(entrada.memorias) },
+    {
+      role: "system",
+      content:
+        SYSTEM_PROMPT_COZY + bloqueMemoria(entrada.memorias) + (entrada.contextoRed ? `\n${entrada.contextoRed}` : ""),
+    },
   ];
 
   if (entrada.ragEnabled) {

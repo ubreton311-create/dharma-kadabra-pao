@@ -69,7 +69,7 @@ export default async function ReportesDashboardPage() {
 
   const [report, metrics] = await Promise.all([loadDashboardReport(), loadCommunityMetrics()]);
   const flags = enabledFeatureKeys();
-  const blocks = [report.members, report.posts, report.reports, report.waitlist, report.courses, report.cozy, report.audit];
+  const blocks = [report.members, report.posts, report.reports, report.waitlist, report.courses, report.cozy, report.audit, report.holistica];
   const unreadable = blocks.filter((block) => block === null).length;
 
   return (
@@ -99,7 +99,7 @@ export default async function ReportesDashboardPage() {
         <div role="alert" className="flex items-start gap-2.5 rounded-[26px] border border-[#c8694b]/40 bg-[#f9ece8] px-5 py-4 text-sm leading-6 text-[#8a3522]">
           <AlertTriangle size={17} className="mt-0.5 shrink-0" aria-hidden="true" />
           <span>
-            {unreadable} de 7 lecturas no respondieron. Suele ser la base inaccesible o una tabla
+            {unreadable} de {blocks.length} lecturas no respondieron. Suele ser la base inaccesible o una tabla
             aún sin aplicar; el resto del panel sigue siendo válido.
           </span>
         </div>
@@ -271,6 +271,36 @@ export default async function ReportesDashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Ecosistema holístico</CardTitle>
+          <CardDescription>
+            Reservas de experiencias, casas activas, solicitudes y matches mutuos. Conteos reales;
+            si una tabla aún no se aplicó, se muestra una raya y no un cero.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-x-8 sm:grid-cols-2">
+            <ul>
+              <Row label="Reservas de experiencias" value={metric(report.holistica?.reservas ?? null)} />
+              <Row label="Casas activas" value={metric(report.holistica?.casasActivas ?? null)} />
+              <Row label="Solicitudes pendientes" value={metric(report.holistica?.solicitudesPendientes ?? null)} />
+            </ul>
+            <ul>
+              <Row label="Matches mutuos" value={metric(report.holistica?.matchesMutuos ?? null)} />
+              <Row label="Perfiles visibles (opt-in)" value={metric(report.holistica?.perfilesVisibles ?? null)} />
+              <li className="pt-2 text-[11px] leading-relaxed text-dk-humo">
+                Desglose por intención y ciudad en{" "}
+                <Link href="/dashboard/red-holistica" className="font-semibold text-dk-oro-tinta underline underline-offset-4 hover:no-underline">
+                  /dashboard/red-holistica
+                </Link>
+                .
+              </li>
+            </ul>
+          </div>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

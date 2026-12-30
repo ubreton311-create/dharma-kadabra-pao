@@ -26,6 +26,7 @@ import { SessionActions } from "@/components/dk/member/session-actions";
 import { MemberCard, MemberLink, MemberPill } from "@/components/dk/member/parts";
 import { getCustomerSession } from "@/lib/customer-auth";
 import { FEATURES } from "@/lib/features";
+import { leerMazoMatch } from "@/lib/holistica/match-servidor";
 import { listNotifications } from "@/lib/community/notifications";
 import { nextCircleSession, formatSessionLabel, formatCircleDay } from "@/lib/member/circles";
 import { parseReadingPaymentOption } from "@/lib/data/services";
@@ -118,10 +119,13 @@ export default async function MiCuentaPage({
   }
 
   const now = new Date();
-  const [appointments, membershipUntil, unread] = await Promise.all([
+  const [appointments, membershipUntil, unread, mazo] = await Promise.all([
     loadAppointments(session.id, session.email),
     loadMembershipEnd(session.id),
     loadUnread(session.id),
+    FEATURES.FEATURE_DK_HOLISTIC_LANDING
+      ? leerMazoMatch({ customerId: session.id }).catch(() => null)
+      : Promise.resolve(null),
   ]);
 
   const upcoming = nextCircleSession(now);
@@ -228,6 +232,24 @@ export default async function MiCuentaPage({
                 footer={
                   <span className="inline-flex items-center gap-2 text-[11px] uppercase tracking-[.16em] text-dk-oro-tinta">
                     <Compass size={13} aria-hidden="true" /> Entrar a la red →
+                  </span>
+                }
+              />
+            ) : null}
+
+            {FEATURES.FEATURE_DK_HOLISTIC_LANDING ? (
+              <MemberCard
+                eyebrow="Match holístico"
+                title={mazo?.perfilPropio ? "Tu perfil holístico" : "Crea tu perfil de match"}
+                href="/red-holistica#como-funciona"
+                description={
+                  mazo?.mutuos?.length
+                    ? `${mazo.mutuos.length} match(es) consciente(s): ambas personas declararon la misma intención. Solo se muestran cuando es recíproco.`
+                    : "Elige tus intenciones, prácticas y ciudad. Tu perfil es privado hasta que actives la visibilidad; el interés solo se revela si es mutuo."
+                }
+                footer={
+                  <span className="inline-flex items-center gap-2 text-[11px] uppercase tracking-[.16em] text-dk-oro-tinta">
+                    <Compass size={13} aria-hidden="true" /> Abrir el mazo →
                   </span>
                 }
               />

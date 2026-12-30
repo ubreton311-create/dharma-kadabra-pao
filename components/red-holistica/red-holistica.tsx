@@ -43,6 +43,8 @@ export type RedHolisticaProps = {
   experiencias?: ExperienciaPublica[];
   /** `true` solo cuando la lectura de Postgres fue real. */
   datosReales?: boolean;
+  /** PR 3: primera lectura real del mazo, pintada en el servidor. */
+  mazoInicial?: import("../../lib/holistica/match-servidor").MazoMatch;
   conNav?: boolean;
   conFooter?: boolean;
 };
@@ -53,6 +55,7 @@ export default function RedHolistica({
   casas = [],
   experiencias = [],
   datosReales = false,
+  mazoInicial,
   conNav = true,
   conFooter = true,
 }: RedHolisticaProps) {
@@ -69,7 +72,7 @@ export default function RedHolistica({
         <main id="contenido">
           <Hero />
           <Manifiesto />
-          <MatchDemo conteos={conteos} />
+          <MatchDemo conteos={conteos} mazoInicial={mazoInicial} />
           <MapaExpansion ciudades={ciudades} conteos={conteos} />
           <CasasYExperiencias experiencias={experiencias} datosReales={datosReales} />
           <Circulos />

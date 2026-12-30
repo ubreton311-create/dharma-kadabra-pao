@@ -3,14 +3,15 @@
 /**
  * Panel operativo de la Red Holística · dashboard (PR 2).
  *
- * Cinco pestañas accesibles: Nodos/Ciudades, Casas, Experiencias, Solicitudes y
- * Reservas. Todo cambio va a `/api/holistica/admin` (guardia ADMIN/ENGINEER,
+ * Seis pestañas accesibles: Nodos/Ciudades, Casas, Experiencias, Solicitudes,
+ * Reservas y Match / Perfiles (PR 3: métricas MUTUAL y moderación opt-in). Todo cambio va a `/api/holistica/admin` (guardia ADMIN/ENGINEER,
  * Zod en servidor) y refresca la ruta: no hay estado local que finja
  * persistencia. Los datos de contacto solo aparecen en esta superficie.
  */
 import { useState, type FormEvent, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import type { PanelVista } from "../../lib/holistica/panel-view";
+import type { PanelMatch } from "../../lib/holistica/match-servidor";
 
 const TABS = [
   { id: "nodos", label: "Nodos / Ciudades" },
@@ -18,6 +19,7 @@ const TABS = [
   { id: "experiencias", label: "Experiencias / Eventos" },
   { id: "solicitudes", label: "Solicitudes" },
   { id: "reservas", label: "Reservas / Intenciones" },
+  { id: "match", label: "Match / Perfiles" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
@@ -47,7 +49,7 @@ function Campo({ etiqueta, nombre, children }: { etiqueta: string; nombre: strin
   );
 }
 
-export function RedHolisticaPanel({ panel, rol }: { panel: PanelVista; rol: string }) {
+export function RedHolisticaPanel({ panel, rol, match }: { panel: PanelVista; rol: string; match: PanelMatch }) {
   const router = useRouter();
   const [tab, setTab] = useState<TabId>("nodos");
   const [ocupado, setOcupado] = useState<string | null>(null);
@@ -65,6 +67,27 @@ export function RedHolisticaPanel({ panel, rol }: { panel: PanelVista; rol: stri
       const datos = (await respuesta.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!respuesta.ok || !datos.ok) throw new Error(datos.error ?? "No pudimos completar la acción.");
       setMensaje({ tipo: "ok", texto: "Cambio guardado en la base." });
+      router.refresh();
+    } catch (error) {
+      setMensaje({ tipo: "error", texto: error instanceof Error ? error.message : "No pudimos completar la acción." });
+    } finally {
+      setOcupado(null);
+    }
+  }
+
+  async function enviarMatch(accion: string, perfilId: string) {
+    const clave = `match-${accion}-${perfilId}`;
+    setOcupado(clave);
+    setMensaje(null);
+    try {
+      const respuesta = await fetch("/api/holistica/match/admin", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accion, perfilId }),
+      });
+      const datos = (await respuesta.json().catch(() => ({}))) as { ok?: boolean; error?: string; mensaje?: string };
+      if (!respuesta.ok || !datos.ok) throw new Error(datos.error ?? "No pudimos completar la acción.");
+      setMensaje({ tipo: "ok", texto: datos.mensaje ?? "Cambio guardado en la base." });
       router.refresh();
     } catch (error) {
       setMensaje({ tipo: "error", texto: error instanceof Error ? error.message : "No pudimos completar la acción." });
@@ -386,6 +409,70 @@ export function RedHolisticaPanel({ panel, rol }: { panel: PanelVista; rol: stri
                 ) : reserva.status === "CONFIRMED" ? (
                   <button className={`${BTN} mt-3`} type="button" disabled={ocupado === `res-${reserva.id}`} onClick={() => enviar({ entidad: "reserva", accion: "cancelar", id: reserva.id, motivo: "Cancelada desde el panel" }, `res-${reserva.id}`)}>Cancelar</button>
                 ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {/* ------------------------ Match / Perfiles ----------------------- */}
+      <div role="tabpanel" id="rh-panel-match" aria-labelledby="rh-tab-match" hidden={tab !== "match"} className="space-y-4">
+        <div className="grid gap-3 md:grid-cols-3">
+          <div className="rounded-[22px] border border-dk-linea bg-white/70 p-4">
+            <h2 className="font-display text-lg text-dk-cafe">Matches conscientes</h2>
+            <p className="mt-1 text-[24px] font-semibold tabular-nums text-dk-cafe">{match.metricas?.mutuos ?? "—"}</p>
+            <p className="text-[11px] text-dk-humo">Intereses MUTUAL reales (ambas partes consentieron).</p>
+          </div>
+          <div className="rounded-[22px] border border-dk-linea bg-white/70 p-4">
+            <h2 className="font-display text-lg text-dk-cafe">Por intención</h2>
+            {match.metricas && match.metricas.porIntencion.length > 0 ? (
+              <ul className="mt-2 space-y-1 text-[12px] text-dk-humo">
+                {match.metricas.porIntencion.map((x) => (
+                  <li key={x.intention} className="flex justify-between gap-2"><span>{x.intention}</span><b className="tabular-nums">{x.total}</b></li>
+                ))}
+              </ul>
+            ) : <p className="mt-2 text-[12px] text-dk-humo">Sin lectura o sin matches todavía.</p>}
+          </div>
+          <div className="rounded-[22px] border border-dk-linea bg-white/70 p-4">
+            <h2 className="font-display text-lg text-dk-cafe">Por ciudad</h2>
+            {match.metricas && match.metricas.porCiudad.length > 0 ? (
+              <ul className="mt-2 space-y-1 text-[12px] text-dk-humo">
+                {match.metricas.porCiudad.map((x) => (
+                  <li key={x.city} className="flex justify-between gap-2"><span>{x.city}</span><b className="tabular-nums">{x.total}</b></li>
+                ))}
+              </ul>
+            ) : <p className="mt-2 text-[12px] text-dk-humo">Sin lectura o sin matches todavía.</p>}
+          </div>
+        </div>
+        <p className="text-[11px] text-dk-humo">
+          {match.disponible ? "Perfiles reales con consentimiento de visibilidad" : "Sin lectura de la tabla de perfiles (aplica el bloque PR 3)"} · Solo agregados: no se muestran notas ni datos de contacto.
+        </p>
+        {match.perfiles.length === 0 ? (
+          <p className="rounded-[22px] border border-dk-linea bg-white/60 p-5 text-sm text-dk-humo">Aún no hay perfiles holísticos creados por clientas. Las semillas del mazo viven en código y no se cuentan como personas.</p>
+        ) : (
+          <ul className="grid gap-3 md:grid-cols-2">
+            {match.perfiles.map((perfil) => (
+              <li key={perfil.id} className="rounded-[22px] border border-dk-linea bg-white/70 p-4 text-[12px] text-dk-humo">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <h3 className="font-display text-lg text-dk-cafe">{perfil.displayName}</h3>
+                  <span className={`${PILL} ${perfil.isDemo ? "bg-dk-arena text-dk-oro-tinta" : perfil.isDiscoverable ? "bg-[#e4efe2] text-[#2c5a34]" : "bg-dk-linea/60"}`}>
+                    {perfil.isDemo ? "Ejemplo / Semilla" : perfil.isDiscoverable ? "Visible" : "Privado"}
+                  </span>
+                </div>
+                <p className="mt-1">{perfil.city || "Ciudad oculta"}{perfil.stateRegion ? `, ${perfil.stateRegion}` : ""} · {perfil.country || "País sin registrar"}</p>
+                <p className="mt-1">Intenciones: {perfil.intentions.join(", ") || "—"} · Prácticas: {perfil.practices.join(", ") || "—"}</p>
+                <p className="mt-1">{perfil.lifeMoment || "Sin momento de vida"} · {fecha(perfil.creadoEn)}</p>
+                <p className="mt-1 break-all text-[11px] text-dk-humo/80">ID de clienta: {perfil.customerId}</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button className={BTN} type="button" disabled={ocupado !== null}
+                    onClick={() => enviarMatch(perfil.isDemo ? "desmarcar-demo" : "marcar-demo", perfil.id)}>
+                    {perfil.isDemo ? "Desmarcar ejemplo" : "Marcar ejemplo"}
+                  </button>
+                  <button className={BTN} type="button" disabled={ocupado !== null}
+                    onClick={() => enviarMatch("bloquear", perfil.id)}>Bloquear / moderar</button>
+                  <button className={BTN} type="button" disabled={ocupado !== null}
+                    onClick={() => enviarMatch("desbloquear", perfil.id)}>Desbloquear intereses</button>
+                </div>
               </li>
             ))}
           </ul>
