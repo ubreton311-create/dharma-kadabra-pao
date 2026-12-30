@@ -2607,7 +2607,8 @@
   color: var(--bronze);
 }
 .rh-form input:not([type="checkbox"]),
-.rh-form select {
+.rh-form select,
+.rh-form textarea {
   width: 100%;
   padding: 13px 15px;
   border: 1px solid rgba(122, 90, 40, 0.45);
@@ -3188,6 +3189,536 @@
   .rh-nav .rh-btn {
     padding: 10px 14px;
     letter-spacing: 0.06em;
+  }
+}
+
+/* ==========================================================================
+   Ecosistema: Casas y Experiencias · Cargas Cozy · Constelación · Únete
+   Paleta tinta / oro / bronce sobre crema y arena; sin morado ni azul.
+   ========================================================================== */
+
+/* Filtros compartidos del ecosistema */
+.rh-eco-filtros {
+  display: grid;
+  gap: 16px;
+  padding: clamp(18px, 2.6vw, 26px);
+  border: 1px solid rgba(196, 154, 90, 0.45);
+  border-radius: 24px;
+  background: rgba(248, 244, 238, 0.75);
+}
+.rh-eco-filtro-grupo {
+  display: grid;
+  gap: 8px;
+}
+.rh-eco-precarga {
+  margin-top: 12px;
+  font-size: 0.74rem;
+  color: var(--bronze);
+}
+.rh-eco-vacio {
+  margin-top: 18px;
+  padding: 20px;
+  border: 1px dashed rgba(122, 90, 40, 0.45);
+  border-radius: 18px;
+  font-size: 0.86rem;
+  line-height: 1.6;
+  color: var(--tinta-suave);
+}
+.rh-eco-nota {
+  margin-top: 18px;
+  text-align: center;
+  font-size: 0.72rem;
+  color: rgba(43, 33, 28, 0.7);
+}
+
+/* Tarjetas de casas y experiencias */
+.rh-casas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 18px;
+  margin-top: 26px;
+}
+.rh-casa {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: 7px;
+  padding: clamp(18px, 2.2vw, 24px);
+  border: 1px solid rgba(196, 154, 90, 0.5);
+  border-radius: 24px;
+  background: #fffdf9;
+  box-shadow: 0 24px 50px -40px rgba(43, 33, 28, 0.7);
+}
+.rh-casa-cab {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rh-casa-tipo {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--bronze);
+}
+.rh-casa-lugar {
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--bronze);
+}
+.rh-casa h3 {
+  font-size: 1.55rem;
+  line-height: 1.15;
+  color: var(--ink);
+}
+.rh-casa-anf {
+  font-size: 0.76rem;
+  color: rgba(43, 33, 28, 0.72);
+}
+.rh-casa-tit {
+  margin-top: 2px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.rh-casa-desc {
+  font-size: 0.8rem;
+  line-height: 1.6;
+  color: var(--tinta-suave);
+}
+.rh-casa-datos {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 12px 14px;
+  border: 1px solid rgba(196, 154, 90, 0.28);
+  border-radius: 14px;
+  background: var(--cream);
+}
+.rh-casa-datos > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 10px;
+  font-size: 0.72rem;
+}
+.rh-casa-datos dt {
+  font-weight: 600;
+  color: var(--bronze);
+}
+.rh-casa-datos dd {
+  color: var(--ink);
+  text-align: right;
+}
+.rh-casa-fecha {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 4px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--bronze);
+}
+.rh-casa-fecha > span {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--gold);
+}
+.rh-casa > .rh-btn {
+  margin-top: auto;
+  align-self: flex-start;
+  text-transform: none;
+  letter-spacing: 0.04em;
+}
+
+/* Diálogo de solicitud manual (sin cobro) */
+.rh-modal-fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(43, 33, 28, 0.62);
+}
+.rh-modal {
+  position: relative;
+  width: min(480px, 100%);
+  max-height: min(88svh, 720px);
+  overflow-y: auto;
+  padding: clamp(22px, 3vw, 32px);
+  border: 1px solid var(--gold);
+  border-radius: 26px;
+  background: var(--cream);
+  color: var(--ink);
+  box-shadow: 0 40px 90px -40px rgba(0, 0, 0, 0.6);
+}
+.rh-modal-x {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgba(122, 90, 40, 0.4);
+  border-radius: 50%;
+  background: #fff;
+  font-size: 1.2rem;
+  line-height: 1;
+  color: var(--bronze);
+  cursor: pointer;
+}
+.rh-modal h3 {
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+.rh-casa-modal-ref {
+  margin-top: 6px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--bronze);
+}
+.rh-modal-intro {
+  margin-top: 10px;
+  font-size: 0.8rem;
+  line-height: 1.6;
+  color: var(--tinta-suave);
+}
+.rh-modal-estado,
+.rh-pro-estado {
+  display: grid;
+  gap: 14px;
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--gold);
+  border-radius: 16px;
+  background: #fffdf9;
+  font-size: 0.84rem;
+  line-height: 1.6;
+  color: var(--ink);
+}
+.rh-form-eco {
+  margin-top: 16px;
+}
+.rh-modal .rh-form-eco,
+.rh-pro-form-wrap .rh-form-eco {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+.rh-form-dos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+/* «¿Qué llevas cargando a solas?» dentro de Cozy */
+.rh-cargas {
+  padding: 14px;
+  border: 1px solid rgba(122, 90, 40, 0.25);
+  border-radius: 18px;
+  background: var(--cream);
+}
+.rh-cargas .rh-sub-t {
+  font-size: 1.05rem;
+}
+.rh-cargas-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 8px;
+}
+.rh-carga {
+  padding: 8px 13px;
+  border: 1px solid rgba(196, 154, 90, 0.75);
+  border-radius: 999px;
+  background: #fffdf9;
+  font-family: var(--sans);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--bronze);
+  cursor: pointer;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+.rh-carga:hover {
+  background: var(--gold);
+  color: var(--ink);
+}
+.rh-cargas-nota {
+  margin-top: 8px;
+  font-size: 0.64rem;
+  color: rgba(43, 33, 28, 0.68);
+}
+.rh-sug-nodo {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 11px 13px;
+  border-left: 2px solid var(--gold);
+  border-radius: 0 12px 12px 0;
+  background: #fffdf9;
+}
+.rh-sug-nodo b {
+  font-size: 0.86rem;
+  color: var(--ink);
+}
+.rh-sug-nodo small {
+  font-size: 0.66rem;
+  color: var(--bronze);
+}
+.rh-enlace-btn {
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  font-family: var(--sans);
+}
+
+/* Constelación de prácticas y necesidades */
+.rh-const-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  gap: clamp(18px, 3vw, 34px);
+  align-items: stretch;
+}
+.rh-const-visor {
+  position: relative;
+  min-height: 320px;
+  padding: 16px;
+  border: 1px solid rgba(196, 154, 90, 0.5);
+  border-radius: 26px;
+  background:
+    radial-gradient(70% 60% at 30% 20%, rgba(196, 154, 90, 0.16), transparent 62%),
+    linear-gradient(160deg, #2b211c, #3a2b22);
+  color: var(--gold);
+  overflow: hidden;
+}
+.rh-const-svg-map {
+  width: 100%;
+  height: 260px;
+}
+.rh-const-svg-map line {
+  stroke: rgba(196, 154, 90, 0.28);
+  stroke-width: 0.35;
+}
+.rh-const-svg-map line.is-on {
+  stroke: var(--gold);
+  stroke-width: 0.7;
+}
+.rh-const-pt {
+  fill: var(--gold);
+  opacity: 0.75;
+}
+.rh-const-pt.is-necesidad {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 0.6;
+}
+.rh-const-pt.is-on {
+  fill: #fff5e4;
+  opacity: 1;
+}
+.rh-const-leyenda {
+  position: absolute;
+  right: 16px;
+  bottom: 14px;
+  left: 16px;
+  font-size: 0.64rem;
+  line-height: 1.5;
+  color: rgba(248, 244, 238, 0.78);
+}
+.rh-const-panel {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  padding: clamp(18px, 2.4vw, 26px);
+  border: 1px solid rgba(196, 154, 90, 0.4);
+  border-radius: 26px;
+  background: #fffdf9;
+}
+.rh-const-busca,
+.rh-const-ciudad,
+.rh-const-grupo {
+  display: grid;
+  gap: 7px;
+}
+.rh-const-busca input,
+.rh-const-ciudad select {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid rgba(122, 90, 40, 0.38);
+  border-radius: 999px;
+  background: var(--cream);
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  color: var(--ink);
+}
+.rh-const-res {
+  margin-top: 28px;
+}
+.rh-const-lista {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+.rh-const-lista article {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+  padding: 16px 18px;
+  border: 1px solid rgba(196, 154, 90, 0.4);
+  border-radius: 20px;
+  background: #fffdf9;
+}
+.rh-const-lista h4 {
+  font-size: 1.04rem;
+  line-height: 1.25;
+  color: var(--ink);
+}
+.rh-const-det {
+  font-size: 0.72rem;
+  color: var(--bronze);
+}
+.rh-const-etiquetas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.rh-const-etiquetas span {
+  padding: 3px 9px;
+  border: 1px solid rgba(196, 154, 90, 0.4);
+  border-radius: 999px;
+  font-size: 0.62rem;
+  color: var(--bronze);
+}
+
+/* Únete como Casa Holística o Profesional */
+.rh-sub-t-claro {
+  margin-top: 26px;
+  color: var(--cream);
+}
+.rh-pro-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.rh-pro-list li {
+  display: grid;
+  gap: 2px;
+  padding: 10px 14px;
+  border: 1px solid rgba(196, 154, 90, 0.3);
+  border-radius: 14px;
+  background: rgba(248, 244, 238, 0.06);
+}
+.rh-pro-list b {
+  font-size: 0.96rem;
+  color: var(--cream);
+}
+.rh-pro-list small {
+  font-size: 0.68rem;
+  color: rgba(248, 244, 238, 0.76);
+}
+.rh-tag-claro {
+  background: rgba(248, 244, 238, 0.08);
+  color: var(--gold);
+  border-color: rgba(196, 154, 90, 0.6);
+}
+.rh-pro-nota {
+  margin-top: 14px;
+  font-size: 0.7rem;
+  color: rgba(248, 244, 238, 0.72);
+}
+.rh-pro-form-wrap {
+  padding: clamp(18px, 2.6vw, 28px);
+  border: 1px solid rgba(196, 154, 90, 0.5);
+  border-radius: 26px;
+  background: var(--cream);
+  color: var(--ink);
+}
+.rh-pro-precarga {
+  margin-top: 8px;
+  font-size: 0.72rem;
+  color: var(--bronze);
+}
+
+/* Tres formas de entrar a una ciudad + anclas del mapa */
+.rh-hz-nodos {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding-inline: clamp(20px, 5vw, 64px);
+}
+.rh-hz-nodos li {
+  padding: 9px 12px;
+  border-left: 2px solid var(--gold);
+  background: rgba(248, 244, 238, 0.06);
+}
+.rh-hz-nodos b {
+  display: block;
+  font-family: var(--serif);
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--cream);
+}
+.rh-hz-nodos span {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.64rem;
+  line-height: 1.45;
+  color: rgba(248, 244, 238, 0.76);
+}
+.rh-tu-pie {
+  flex-wrap: wrap;
+}
+.rh-tu-pie a {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--bronze);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* La cabecera admite siete anclas sin desbordar en 1024–1200px */
+@media (min-width: 1024px) and (max-width: 1240px) {
+  .rh-nav nav ul {
+    gap: 12px;
+  }
+  .rh-nav nav a {
+    font-size: 0.7rem;
+  }
+  .rh-nav {
+    gap: 14px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .rh-const-grid {
+    grid-template-columns: 1fr;
+  }
+  .rh-const-visor {
+    min-height: 240px;
+  }
+  .rh-hz-nodos {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 767px) {
+  .rh-form-dos {
+    grid-template-columns: 1fr;
+  }
+  .rh-casa > .rh-btn {
+    width: 100%;
+    justify-content: center;
   }
 }
 

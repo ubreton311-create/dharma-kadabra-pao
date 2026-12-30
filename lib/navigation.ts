@@ -58,6 +58,8 @@ export interface NavItem {
   public?: boolean;
   /** Solo visible cuando `FEATURE_DK_HOLISTIC_LANDING` está encendido. */
   holistic?: boolean;
+  /** Anclas del hub público, plegadas bajo la entrada principal. */
+  anchors?: readonly { label: string; href: string }[];
 }
 
 export interface NavGroup {
@@ -93,6 +95,14 @@ export const DASHBOARD_NAVIGATION: NavGroup[] = [
         description: "Conexiones conscientes por intención · América al mundo.",
         public: true,
         holistic: true,
+        anchors: [
+          { label: "Match", href: "/red-holistica#como-funciona" },
+          { label: "Mapa / Nodos", href: "/red-holistica#ciudades" },
+          { label: "Casas y Experiencias", href: "/red-holistica#casas" },
+          { label: "Constelación", href: "/red-holistica#constelacion" },
+          { label: "Profesionales / Casas", href: "/red-holistica#profesionales" },
+          { label: "Cozy", href: "/red-holistica#cozy" },
+        ],
       },
     ],
   },

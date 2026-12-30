@@ -77,7 +77,7 @@ export function DashboardSidebar({
               {section.title}
             </h2>
             <ul className="space-y-0.5">
-              {section.items.map(({ label, href, icon: Icon, public: esPublico }) => {
+              {section.items.map(({ label, href, icon: Icon, public: esPublico, anchors }) => {
                 const active = isNavItemActive(pathname, href);
                 const className = `group relative flex items-center gap-3 rounded-2xl px-3 py-2 text-[13px] transition-colors ${
                   active
@@ -116,6 +116,22 @@ export function DashboardSidebar({
                         {contenido}
                       </Link>
                     )}
+                    {anchors?.length ? (
+                      <ul className="mt-1 space-y-0.5 border-l border-dk-oro/35 pl-3 ml-4" aria-label={`Secciones de ${label}`}>
+                        {anchors.map((ancla) => (
+                          <li key={ancla.href}>
+                            <a
+                              href={ancla.href}
+                              onClick={onClose}
+                              className="flex items-center gap-2 rounded-xl px-2 py-1.5 text-[11px] text-dk-humo transition hover:bg-dk-arena/70 hover:text-dk-oro-tinta"
+                            >
+                              <span aria-hidden="true" className="size-1 shrink-0 rounded-full bg-dk-oro" />
+                              <span className="truncate">{ancla.label}</span>
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
                   </li>
                 );
               })}

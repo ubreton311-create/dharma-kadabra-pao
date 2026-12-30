@@ -76,6 +76,7 @@ import * as tour from "../tour/handler";
 import * as tourUpload from "../tour/upload/handler";
 import * as users from "../users/handler";
 import * as waitlistHolistica from "../waitlist/handler";
+import * as solicitudesHolisticas from "../holistica/solicitudes/handler";
 import * as userById from "../users/[id]/handler";
 
 export const dynamic = "force-dynamic";
@@ -212,6 +213,7 @@ const routeHandlers: Record<string, HandlerGroup> = {
   "journal/export": { GET: journalExport.GET },
   // Lista de espera de la red holística (landing /red-holistica).
   waitlist: { POST: waitlistHolistica.POST },
+  "holistica/solicitudes": { POST: solicitudesHolisticas.POST },
 };
 
 /**

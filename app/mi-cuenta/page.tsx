@@ -265,6 +265,54 @@ export default async function MiCuentaPage({
             />
           </section>
 
+          {FEATURES.FEATURE_DK_HOLISTIC_LANDING ? (
+            <nav aria-label="Atajos de Red Holística y comunidad" className="mt-6 rounded-[20px] border border-dk-linea bg-white/55 p-4 sm:p-5">
+              <p className="mb-3 text-[10px] font-semibold uppercase tracking-[.22em] text-dk-oro-tinta">
+                Red Holística · secciones del hub
+              </p>
+              <ul className="flex flex-wrap gap-2">
+                {[
+                  ["Match", "/red-holistica#como-funciona"],
+                  ["Mapa / Nodos", "/red-holistica#ciudades"],
+                  ["Casas y Experiencias", "/red-holistica#casas"],
+                  ["Constelación", "/red-holistica#constelacion"],
+                  ["Profesionales / Casas", "/red-holistica#profesionales"],
+                  ["Cozy en la red", "/red-holistica#cozy"],
+                ].map(([label, href]) => (
+                  <li key={href}>
+                    <Link
+                      href={href}
+                      className="inline-flex min-h-[36px] items-center rounded-full border border-dk-linea bg-white/80 px-3.5 text-[11px] font-semibold text-dk-cafe transition hover:border-dk-oro hover:text-dk-oro-tinta"
+                    >
+                      {label} →
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <p className="mb-3 mt-5 text-[10px] font-semibold uppercase tracking-[.22em] text-dk-oro-tinta">
+                Tu espacio privado
+              </p>
+              <ul className="flex flex-wrap gap-2">
+                {[
+                  ["Comunidad", "/mi-cuenta/comunidad"],
+                  ["Círculos", "/mi-cuenta/comunidad/circulos"],
+                  ["Cozy", "/mi-cuenta/cozy"],
+                  ["Academia", "/mi-cuenta/academia"],
+                  ["Bitácora", "/mi-cuenta/bitacora"],
+                ].map(([label, href]) => (
+                  <li key={href}>
+                    <Link
+                      href={href}
+                      className="inline-flex min-h-[36px] items-center rounded-full border border-dk-linea bg-white/80 px-3.5 text-[11px] font-semibold text-dk-cafe transition hover:border-dk-oro hover:text-dk-oro-tinta"
+                    >
+                      {label} →
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ) : null}
+
           <section aria-labelledby="dk-sesiones" className="mt-10">
             <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
               <div>
