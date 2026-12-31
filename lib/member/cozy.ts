@@ -16,6 +16,9 @@
  * (`CozyAnswer`): reply + citations + handoff.
  */
 
+import { detectarCrisis, RESPUESTA_CRISIS } from "../cozy/crisis";
+import { razonesDeTema, type CozyReason } from "../cozy/razones";
+
 export interface CozyCitation {
   title: string;
   /** Origen legible: «Academia», «Círculos», «Bitácora». */
@@ -31,6 +34,8 @@ export interface CozyAnswer {
   citations: CozyCitation[];
   /** Sugiere el botón de contacto con Paola. */
   handoff: boolean;
+  /** PR 7A · por qué respondió así (práctica, memoria, ciudad, fuente). */
+  reasons: CozyReason[];
 }
 
 /** Qué guarda la memoria de Cozy y —sobre todo— qué no. */
@@ -205,7 +210,20 @@ const TOPICS: readonly Topic[] = [
 const FALLBACK_REPLY =
   "No quiero inventarte una fuente que no tengo. Puedo ayudarte con intenciones, runas, círculos, Academia o tu bitácora; si tu pregunta va por otro lado, lo mejor es llevarla a Paola en sesión y lo vemos con calma.";
 
-export function cozyReply(message: string, options: { memoryEnabled?: boolean } = {}): CozyAnswer {
+/** Práctica que representa cada tema: alimenta las razones de transparencia. */
+const PRACTICA_POR_TOPICO: Record<string, string> = {
+  intencion: "intención",
+  runas: "runas",
+  calma: "calma y respiración",
+  circulos: "círculos",
+  bitacora: "bitácora",
+  academia: "Academia",
+};
+
+export function cozyReply(
+  message: string,
+  options: { memoryEnabled?: boolean; memoriaUsada?: boolean; ciudad?: string } = {},
+): CozyAnswer {
   const text = normalizeForMatch(message).slice(0, 2000);
 
   if (!text) {
@@ -214,6 +232,19 @@ export function cozyReply(message: string, options: { memoryEnabled?: boolean } 
       reply: "Escríbeme una pregunta, aunque sea corta: «quiero empezar», «no sé cómo seguir», «qué círculo me conviene».",
       citations: [],
       handoff: false,
+      reasons: [],
+    };
+  }
+
+  /* PR 7A · crisis: plantilla fija y derivación a personas y recursos reales.
+     No pasa por el modelo ni se trata como un tema más. */
+  if (detectarCrisis(text)) {
+    return {
+      topic: "crisis",
+      reply: RESPUESTA_CRISIS,
+      citations: [],
+      handoff: true,
+      reasons: razonesDeTema("crisis"),
     };
   }
 
@@ -224,6 +255,12 @@ export function cozyReply(message: string, options: { memoryEnabled?: boolean } 
         reply: topic.reply,
         citations: topic.citations.map((citation) => ({ ...citation })),
         handoff: topic.id === "crisis",
+        reasons: razonesDeTema(topic.id, {
+          carga: PRACTICA_POR_TOPICO[topic.id],
+          memoriaUsada: options.memoriaUsada,
+          ciudad: options.ciudad,
+          fuentes: topic.citations.map((c) => c.source),
+        }),
       };
     }
   }
@@ -238,6 +275,7 @@ export function cozyReply(message: string, options: { memoryEnabled?: boolean } 
     reply: `${FALLBACK_REPLY}${memoryNote}`,
     citations: [],
     handoff: true,
+    reasons: [],
   };
 }
 

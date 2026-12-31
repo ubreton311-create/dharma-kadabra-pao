@@ -28,6 +28,8 @@ import {
   type CozyCitation,
 } from "@/lib/member/cozy";
 import { useStoredJson, removeStored } from "./storage";
+import { PanelCrisis, PorQueSugiero } from "./cozy-transparencia";
+import type { CozyReason } from "@/lib/cozy/razones";
 
 const MEMORY_KEY = "dk:cozy:memory:v1";
 const TOPICS_KEY = "dk:cozy:topics:v1";
@@ -38,6 +40,9 @@ interface ChatMessage {
   text: string;
   citations: CozyCitation[];
   handoff: boolean;
+  /** PR 7A: por qué respondió así, y si es una señal de crisis. */
+  reasons?: CozyReason[];
+  crisis?: boolean;
 }
 
 let counter = 0;
@@ -85,6 +90,8 @@ export function CozyChat({ ragEnabled }: { ragEnabled: boolean }) {
         text: answer.reply,
         citations: answer.citations,
         handoff: answer.handoff,
+        reasons: answer.reasons,
+        crisis: answer.topic === "crisis",
       },
     ]);
     setDraft("");
@@ -182,6 +189,16 @@ export function CozyChat({ ragEnabled }: { ragEnabled: boolean }) {
                         ))}
                       </ul>
                     </div>
+                  ) : null}
+
+                  {message.crisis ? (
+                    <div className="mt-3">
+                      <PanelCrisis />
+                    </div>
+                  ) : null}
+
+                  {message.reasons && message.reasons.length > 0 ? (
+                    <PorQueSugiero razones={message.reasons} />
                   ) : null}
 
                   {message.handoff ? (

@@ -24,6 +24,9 @@ import {
   X,
 } from "lucide-react";
 import { MemberPill, cx } from "./parts";
+import { PanelPersonalidad } from "./cozy-personalidad";
+import { PanelCrisis, PorQueSugiero } from "./cozy-transparencia";
+import type { CozyReason } from "../../../lib/cozy/razones";
 
 interface Conversacion {
   id: string;
@@ -342,6 +345,8 @@ export function CozyReal({
   const [enviando, setEnviando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [renombrandoId, setRenombrandoId] = useState<string | null>(null);
+  /* PR 7A: transparencia de la última respuesta (por id de mensaje). */
+  const [marcas, setMarcas] = useState<Record<string, { razones: CozyReason[]; crisis: boolean }>>({});
   const [nuevoTitulo, setNuevoTitulo] = useState("");
   const finRef = useRef<HTMLDivElement | null>(null);
 
@@ -413,7 +418,13 @@ export function CozyReal({
     setMensajes((previos) => [...previos, optimista]);
     setBorrador("");
 
-    const resultado = await pedir<{ userMessage: Mensaje; assistantMessage: Mensaje; degradado: boolean }>(
+    const resultado = await pedir<{
+      userMessage: Mensaje;
+      assistantMessage: Mensaje;
+      degradado: boolean;
+      crisis?: boolean;
+      razones?: CozyReason[];
+    }>(
       `/api/cozy/conversations/${destino}/messages`,
       "POST",
       { content },
@@ -430,6 +441,13 @@ export function CozyReal({
       resultado.datos!.userMessage,
       resultado.datos!.assistantMessage,
     ]);
+    setMarcas((previas) => ({
+      ...previas,
+      [resultado.datos!.assistantMessage.id]: {
+        razones: resultado.datos!.razones ?? [],
+        crisis: resultado.datos!.crisis === true,
+      },
+    }));
     void cargarLista();
   }
 
@@ -474,6 +492,7 @@ export function CozyReal({
   return (
     <div className="space-y-4">
       <PanelMemoria visible={memoriaVisible} conCapacidad={memoriaConCapacidad} />
+      <PanelPersonalidad />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)]">
         <section aria-labelledby="cozy-lista" className="min-w-0">
@@ -611,8 +630,10 @@ export function CozyReal({
               <ol aria-live="polite" aria-label="Conversación con Cozy" className="space-y-4">
                 {mensajes.map((mensaje) => {
                   const degradado = mensaje.role === "assistant" && mensaje.provider === "local-fallback";
+                  const marca = marcas[mensaje.id];
+                  const esCrisis = mensaje.role === "assistant" && (mensaje.provider === "crisis-template" || marca?.crisis === true);
                   return (
-                    <li key={mensaje.id} className={mensaje.role === "user" ? "flex justify-end" : "flex justify-start"}>
+                    <li key={mensaje.id} className={mensaje.role === "user" ? "flex justify-end" : "flex flex-col items-start"}>
                       <span
                         className={cx(
                           "max-w-[85%] whitespace-pre-line rounded-[18px] px-4 py-3 text-[13.5px] leading-[1.7]",
@@ -630,6 +651,14 @@ export function CozyReal({
                           </span>
                         ) : null}
                       </span>
+                      {esCrisis ? (
+                        <div className="mt-3 max-w-[85%]">
+                          <PanelCrisis />
+                        </div>
+                      ) : null}
+                      {mensaje.role === "assistant" && marca && marca.razones.length > 0 ? (
+                        <PorQueSugiero razones={marca.razones} />
+                      ) : null}
                     </li>
                   );
                 })}

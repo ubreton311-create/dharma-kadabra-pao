@@ -126,6 +126,8 @@ model Customer {
   cozyConversations        CozyConversation[]
   cozyMemories             CozyMemory[]
   cozyMemoryConsent        CozyMemoryConsent?
+  // PR 7A · personalidad de Cozy (tono, concisión, idioma, follow-ups opt-in).
+  cozyPreference           CozyPreference?
   // PR 2 · Ecosistema holístico: reservas de la clienta (opcional; también hay envíos como invitada).
   holisticReservations      ExperienceReservation[]
   // PR 3 · Match holístico: perfil propio (opt-in) e intereses emitidos/recibidos.
@@ -1040,6 +1042,28 @@ model CozyMemoryConsent {
   expiresAt   DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
+}
+
+// ==========================================================================
+// PR 7A · Personalidad de Cozy (BLOQUE 100% ADITIVO)
+// --------------------------------------------------------------------------
+// Preferencia 1:1 con la clienta. Nace con valores por defecto (SERENA,
+// BALANCEADA, es, follow-ups apagados): sin fila, Cozy se comporta exactamente
+// igual que antes. `tone` y `conciseness` son catálogos cerrados; `language`
+// es el idioma de la conversación (es | en | pt). `followupEnabled` es
+// opt-in: solo si la clienta lo enciende se generan seguimientos proactivos.
+// Tras fusionar ejecutar: npx prisma generate && npx prisma db push
+// ==========================================================================
+model CozyPreference {
+  id             String   @id @default(cuid())
+  customerId     String   @unique
+  customer       Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  tone           String   @default("SERENA") // SERENA | GUIA | MAESTRA | COACH
+  conciseness    String   @default("BALANCEADA") // BALANCEADA | BREVE | PROFUNDA
+  language       String   @default("es") // es | en | pt
+  followupEnabled Boolean @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 }
 
 // Preparado para RAG (PR D no recupera nada todavía): cuando pgvector esté
