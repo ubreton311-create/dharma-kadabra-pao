@@ -6,7 +6,7 @@
  * El canje real lo hace la API: aquí solo se muestra el estado.
  */
 import type { Metadata } from "next";
-import { SiteHeader } from "@/components/dk/site-header";
+import { AutoSiteHeader } from "@/components/dk/auto-site-header";
 import { SiteFooter } from "@/components/dk/site-footer";
 import { CommunityShell } from "@/components/dk/community/community-shell";
 import { InviteRedeem } from "@/components/dk/community/invite-redeem";
@@ -35,7 +35,7 @@ export default async function EntrarPorInvitacionPage({
 
   return (
     <DkToastProvider>
-      <SiteHeader />
+      <AutoSiteHeader />
       <main className="bg-dk-crema text-dk-cafe">
         <CommunityShell
           eyebrow="Comunidad privada"

@@ -35,7 +35,7 @@ test("Home y la navegación global conservan los dos servicios", async () => {
   const home = await readFile("app/page.tsx", "utf8");
   assert.match(home, /services\.map/);
   assert.match(home, /href=\{lecturaHref\(service\.id\)\}/);
-  const header = await readFile("components/dk/site-header.tsx", "utf8");
+  const header = await readFile("components/navigation/public-nav-config.ts", "utf8");
   assert.match(header, /href: "\/lecturas\/akashicos"/);
   assert.match(header, /href: "\/lecturas\/runas"/);
   const footer = await readFile("components/dk/site-footer.tsx", "utf8");

@@ -11,7 +11,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { SiteHeader } from "@/components/dk/site-header";
+import { AutoSiteHeader } from "@/components/dk/auto-site-header";
 import { SiteFooter } from "@/components/dk/site-footer";
 import { DkToastProvider } from "@/components/dk/ui";
 import { collaborators } from "@/lib/data/collaborators";
@@ -48,7 +48,7 @@ export default async function ColaboradorPage({ params }: { params: Promise<{ sl
 
   return (
     <DkToastProvider>
-      <SiteHeader />
+      <AutoSiteHeader />
       <main className="min-h-svh bg-dk-crema text-dk-cafe">
         <section className="dk-claro relative overflow-hidden px-[clamp(20px,6vw,104px)] pb-[clamp(56px,7vw,96px)] pt-[clamp(120px,13vw,176px)]">
           <div

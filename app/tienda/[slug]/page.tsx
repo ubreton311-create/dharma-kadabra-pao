@@ -19,7 +19,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteFooter } from "@/components/dk/site-footer";
-import { SiteHeader } from "@/components/dk/site-header";
+import { AutoSiteHeader } from "@/components/dk/auto-site-header";
 import { DkToastProvider } from "@/components/dk/ui";
 import { FichaPieza } from "@/components/store/ficha-pieza";
 import { Relacionadas } from "@/components/store/relacionadas";
@@ -97,7 +97,7 @@ export default async function FichaProductoPage({ params }: PageProps) {
   if (!product && error) {
     return (
       <DkToastProvider>
-        <SiteHeader />
+        <AutoSiteHeader />
         <main className="store min-h-svh bg-dk-crema text-dk-cafe">
           <section className="store-ficha">
             <p className="store-notice" role="status">
@@ -156,7 +156,7 @@ export default async function FichaProductoPage({ params }: PageProps) {
 
   return (
     <DkToastProvider>
-      <SiteHeader />
+      <AutoSiteHeader />
       <main className="store min-h-svh bg-dk-crema text-dk-cafe">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
         <div className="store-ficha">

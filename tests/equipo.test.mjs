@@ -77,7 +77,7 @@ test("equipo usa foco visible, movimiento reducido, FAQ accesible y la cabecera 
   assert.match(componente, /aria-controls=\{`eq-faq-respuesta-\$\{i\}`\}/);
   assert.match(componente, /role="region"\s+aria-labelledby=\{`eq-faq-pregunta-\$\{i\}`\}/);
   assert.match(componente, /role="status" aria-live="polite"/);
-  assert.match(pagina, /<SiteHeader marcaAccesible \/>/);
+  assert.match(pagina, /<AutoSiteHeader marcaAccesible \/>/);
   assert.match(pagina, /<SiteFooter nivelTitulos=\{2\} \/>/);
   assert.doesNotMatch(pagina, /className=["'](?:site-h|pv-nav)|\.site-h|pv-nav/);
 });

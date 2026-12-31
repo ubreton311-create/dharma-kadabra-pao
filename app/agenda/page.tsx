@@ -9,7 +9,7 @@
  */
 
 import type { Metadata } from "next";
-import { SiteHeader } from "@/components/dk/site-header";
+import { AutoSiteHeader } from "@/components/dk/auto-site-header";
 import { SiteFooter } from "@/components/dk/site-footer";
 import { AgendaHero } from "@/components/dk/agenda/agenda-hero";
 import { BookingAgenda } from "@/components/dk/agenda/booking-agenda";
@@ -57,7 +57,7 @@ export default async function AgendaPage({
 
   return (
     <DkToastProvider>
-      <SiteHeader />
+      <AutoSiteHeader />
       <main className="bg-dk-crema pt-[92px] text-dk-cafe md:pt-[86px]">
         <AgendaHero />
         <BookingAgenda

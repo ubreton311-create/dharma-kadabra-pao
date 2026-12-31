@@ -277,7 +277,7 @@ test("la página está detrás del flag y Home solo la enlaza cuando está encen
   assert.ok(pagina.includes("notFound()"));
 
   const home = readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8");
-  assert.ok(home.includes('featureEnabled("FEATURE_DK_HOLISTIC_LANDING") && <HolisticInvite />'));
+  assert.ok(home.includes('featureEnabled("FEATURE_DK_HOLISTIC_LANDING") && <EcosystemBand />'));
 
   const alias = readFileSync(new URL("../app/conexiones/page.tsx", import.meta.url), "utf8");
   assert.ok(alias.includes("redirect(config.ruta)"));

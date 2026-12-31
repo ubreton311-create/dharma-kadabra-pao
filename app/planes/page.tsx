@@ -7,7 +7,7 @@
 
 import type { Metadata } from "next";
 import { SiteFooter } from "@/components/dk/site-footer";
-import { SiteHeader } from "@/components/dk/site-header";
+import { AutoSiteHeader } from "@/components/dk/auto-site-header";
 import { DkToastProvider } from "@/components/dk/ui";
 import { PlanesCeremonias } from "@/components/planes/planes-ceremonias";
 import { PlanesRaiz } from "@/components/planes/planes-motion";
@@ -30,7 +30,7 @@ export const metadata: Metadata = pageMetadata({ ...planesContent.seo, path: "/p
 export default function PlanesPage() {
   return (
     <DkToastProvider>
-      <SiteHeader />
+      <AutoSiteHeader />
       <PlanesRaiz>
         <div className="pl-progreso" aria-hidden="true" />
         <PlanesHero />

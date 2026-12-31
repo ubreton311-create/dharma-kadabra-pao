@@ -9,7 +9,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { SiteFooter } from "@/components/dk/site-footer";
-import { SiteHeader } from "@/components/dk/site-header";
+import { AutoSiteHeader } from "@/components/dk/auto-site-header";
 import { DkToastProvider } from "@/components/dk/ui";
 import runas from "@/data/runas.json";
 import { ACOMPANANTES_RUNAS } from "@/lib/data/acompanantes-runas";
@@ -40,7 +40,7 @@ export default function LecturaRunasPage() {
   return (
     <DkToastProvider>
       <div className={`runas-page ${runica.variable}`}>
-        <SiteHeader />
+        <AutoSiteHeader />
         <main>
           <RunasLanding
             runas={runas}

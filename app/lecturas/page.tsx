@@ -9,7 +9,7 @@
 
 import type { Metadata } from "next";
 import Link from "next/link";
-import { SiteHeader } from "@/components/dk/site-header";
+import { AutoSiteHeader } from "@/components/dk/auto-site-header";
 import { SiteFooter } from "@/components/dk/site-footer";
 import { DkToastProvider, Kicker } from "@/components/dk/ui";
 import { formatSessionPrice, lecturaHref, services } from "@/lib/data/services";
@@ -26,7 +26,7 @@ export const metadata: Metadata = pageMetadata({
 export default function LecturasPage() {
   return (
     <DkToastProvider>
-      <SiteHeader />
+      <AutoSiteHeader />
       <main className="min-h-svh bg-dk-crema text-dk-cafe">
         <section className="px-[clamp(20px,6vw,104px)] pt-[clamp(120px,13vw,176px)]">
           <div className="mx-auto w-full max-w-[1180px]">

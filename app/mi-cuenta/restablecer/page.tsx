@@ -8,7 +8,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CustomerResetForm } from "@/components/customer-reset-form";
-import { SiteHeader } from "@/components/dk/site-header";
+import { AutoSiteHeader } from "@/components/dk/auto-site-header";
 import { SiteFooter } from "@/components/dk/site-footer";
 import { DkToastProvider, Kicker, SectionTitle } from "@/components/dk/ui";
 import { pageMetadata } from "@/lib/seo";
@@ -33,7 +33,7 @@ export default async function PasswordResetPage({
 
   return (
     <DkToastProvider>
-      <SiteHeader />
+      <AutoSiteHeader />
       <main className="bg-dk-crema text-dk-cafe">
         <section className="px-[clamp(20px,6vw,104px)] pb-[clamp(64px,9vw,120px)] pt-[118px]">
           <div className="mx-auto w-full max-w-[540px]">

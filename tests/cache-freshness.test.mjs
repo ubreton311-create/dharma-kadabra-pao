@@ -142,7 +142,8 @@ test("todo enlace a las rutas de Akáshicos desactiva el prefetch", async () => 
 });
 
 test("la cabecera desactiva el prefetch en su entrada de Registros Akáshicos", async () => {
-  const header = await readFile("components/dk/site-header.tsx", "utf8");
+  /* La navegación vive en la config pura consumida por site-header. */
+  const header = await readFile("components/navigation/public-nav-config.ts", "utf8");
   const entry = header.match(/\{[^{}]*href:\s*["']\/lecturas\/akashicos["'][^{}]*\}/);
   assert.ok(entry, "falta la entrada de Registros Akáshicos en la navegación");
   assert.match(entry[0], /prefetch:\s*false/);

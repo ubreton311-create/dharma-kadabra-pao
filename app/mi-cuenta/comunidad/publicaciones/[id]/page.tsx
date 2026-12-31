@@ -8,7 +8,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { SiteHeader } from "@/components/dk/site-header";
+import { AutoSiteHeader } from "@/components/dk/auto-site-header";
 import { SiteFooter } from "@/components/dk/site-footer";
 import { CommunityDenied } from "@/components/dk/community/community-denied";
 import { CommunityShell } from "@/components/dk/community/community-shell";
@@ -34,7 +34,7 @@ export default async function PublicacionPage({ params }: { params: Promise<{ id
   if (guard.kind === "no-membership") {
     return (
       <DkToastProvider>
-        <SiteHeader />
+        <AutoSiteHeader />
         <main className="bg-dk-crema text-dk-cafe">
           <CommunityShell title={<>La <em className="italic text-dk-oro-tinta">conversación.</em></>}>
             <CommunityDenied />
@@ -55,7 +55,7 @@ export default async function PublicacionPage({ params }: { params: Promise<{ id
 
   return (
     <DkToastProvider>
-      <SiteHeader />
+      <AutoSiteHeader />
       <main className="bg-dk-crema text-dk-cafe">
         <CommunityShell
           active="/mi-cuenta/comunidad"

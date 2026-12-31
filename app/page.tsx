@@ -22,7 +22,7 @@ import "@/components/dk/dk-home.css";
 import "@/components/dk/dk-hero.css";
 import Image from "next/image";
 import Link from "next/link";
-import { SiteHeader } from "@/components/dk/site-header";
+import { AutoSiteHeader } from "@/components/dk/auto-site-header";
 import { SiteFooter } from "@/components/dk/site-footer";
 import {
   ATMOSPHERE,
@@ -40,6 +40,7 @@ import {
   SectionTitle,
 } from "@/components/dk/ui";
 import { LunarStrip } from "@/components/dk/lunar-strip";
+import { EcosystemBand } from "@/components/home/ecosystem-band";
 import { Cursor } from "@/components/dk/Cursor";
 import { Experiencia } from "@/components/dk/Experiencia";
 import { HiloChakras } from "@/components/dk/HiloChakras";
@@ -47,7 +48,6 @@ import { HomeHero } from "@/components/home/hero";
 import { FadeToBlackLink } from "@/components/home/fade-to-black-link";
 import { ChakrasSection } from "@/components/home/chakras-section";
 import { CicloLunar } from "@/components/home/ciclo-lunar";
-import { HolisticInvite } from "@/components/dk/holistic-invite";
 import { featureEnabled } from "@/lib/features";
 import { collaborators as fallbackTeam } from "@/lib/data/collaborators";
 import { danilo } from "@/lib/data/danilo-contreras";
@@ -130,14 +130,14 @@ export default function HomePage() {
           Génesis conserva sticky y los indicadores/cursor permanecen fixed. */}
       <div className="dk-home">
         <Experiencia />
-        <SiteHeader holisticLanding={featureEnabled("FEATURE_DK_HOLISTIC_LANDING")} />
+        <AutoSiteHeader />
         <main className="overflow-x-clip bg-dk-crema text-dk-cafe">
           <HomeHero />
           <LunarStrip />
           {/* Red holística: solo cuando la landing está encendida. Va después
               de la franja lunar (que flota sobre el hero) para no quedar
               debajo de ella; con el flag apagado, Home Génesis queda igual. */}
-          {featureEnabled("FEATURE_DK_HOLISTIC_LANDING") && <HolisticInvite />}
+          {featureEnabled("FEATURE_DK_HOLISTIC_LANDING") && <EcosystemBand />}
           <ChakrasSection />
           <Manifesto />
           <Founder />
