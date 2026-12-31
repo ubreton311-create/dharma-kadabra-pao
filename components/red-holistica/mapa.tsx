@@ -11,13 +11,15 @@
  *   al escribir una ciudad nueva aparece una tarjeta dinámica «Tu ciudad · En
  *   formación» con «Sé de las primeras en [Ciudad]».
  * - **Honestidad.** Sin lectura real de base de datos no hay cifras: se muestra
- *   «En formación» y «—», o «En formación · N interesadas» cuando `conteos`
- *   viene de `CommunityWaitlist`.
- * - **Móvil / tablet / reduced-motion.** Carrusel con `scroll-snap`; no secuestra
- *   el scroll vertical ni deja bloques oscuros vacíos.
+ *   «En formación» / «Por confirmar», nunca guiones. Con `conteos` desde
+ *   `CommunityWaitlist` se muestra «En formación · N interesadas».
+ * - **Sin anclaje.** La sección es una franja con carrusel nativo
+ *   (`scroll-snap`) en todos los anchos: el contenido siempre está visible,
+ *   no hay espaciador fijo ni máscaras que corten las tarjetas.
  */
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { copyEcosistema } from "./ecosistema-data";
+import { countOr, timeZoneLabel } from "../../lib/red-holistica/format";
 import {
   buscarCiudad,
   claveConteo,
@@ -33,10 +35,6 @@ import {
 } from "./landing-data";
 import { Flecha } from "./simbolos";
 import { useSeleccion, type FiltroRegion } from "./seleccion";
-
-function numero(valor?: number): string {
-  return valor == null ? "—" : valor.toLocaleString("es-MX");
-}
 
 function conteoDe(
   conteos: Record<string, number> | undefined,
@@ -86,7 +84,6 @@ export function MapaExpansion({
   const tuCiudad = escrita ?? ciudad;
   const yaEnPista = tuCiudad ? visibles.some((c) => normalizar(c.nombre) === normalizar(tuCiudad.nombre)) : false;
   const mostrarTuCiudad = Boolean(tuCiudad && !yaEnPista && (region === "todas" || tuCiudad.region === "" || tuCiudad.region === region));
-  const totalTarjetas = visibles.length + (mostrarTuCiudad ? 1 : 0) + 1; // + Mundo
 
   /** Completa una ciudad escrita a mano sin inventarle datos. */
   function completar(campo: "estado" | "pais" | "zona", evento: ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
@@ -102,17 +99,8 @@ export function MapaExpansion({
   let olaAnterior = 0;
 
   return (
-    <section
-      id="ciudades"
-      className="rh-hz"
-      data-hz
-      data-nav-oscura
-      style={{ ["--n" as string]: totalTarjetas }}
-      aria-labelledby="rh-h-mapa"
-    >
-      <div className="rh-hz-pega">
-        <div className="rh-hz-fondo" aria-hidden="true" />
-
+    <section id="ciudades" className="rh-hz" data-nav-oscura aria-labelledby="rh-h-mapa">
+      <div className="rh-hz-fondo" aria-hidden="true" />
         <div className="rh-hz-cab rh-cont">
           <div>
             <p className="rh-ceja rh-ceja-claro">
@@ -190,8 +178,8 @@ export function MapaExpansion({
           ))}
         </ul>
 
-        <div className="rh-hz-visor" data-hz-visor tabIndex={0} aria-label={m.h2} ref={visorRef}>
-          <ol className="rh-hz-pista" data-hz-pista>
+        <div className="rh-hz-visor" tabIndex={0} aria-label={m.h2} ref={visorRef}>
+          <ol className="rh-hz-pista">
             {mostrarTuCiudad && tuCiudad && (
               <li className="rh-ciudad rh-tu-ciudad es-tuya">
                 <span className="rh-nodo" aria-hidden="true" />
@@ -201,7 +189,7 @@ export function MapaExpansion({
 
                   {tuCiudad.conocida ? (
                     <p className="rh-tu-meta">
-                      {[ubicacionCorta(tuCiudad), tuCiudad.zona].filter(Boolean).join(" · ")}
+                      {[ubicacionCorta(tuCiudad), timeZoneLabel(tuCiudad.zona)].filter(Boolean).join(" · ")}
                     </p>
                   ) : (
                     <div className="rh-tu-campos">
@@ -242,7 +230,7 @@ export function MapaExpansion({
                       const total = conteoDe(conteos, tuCiudad.nombre, tuCiudad.pais);
                       return total && total > 0
                         ? m.enFormacionConteo.replace("{n}", total.toLocaleString("es-MX"))
-                        : m.seDeLasPrimeras.replace("{ciudad}", tuCiudad.nombre);
+                        : m.enFormacion;
                     })()}
                   </p>
                   <p className="rh-tu-nota">{m.tuCiudad.nota}</p>
@@ -267,26 +255,12 @@ export function MapaExpansion({
             )}
 
             {visibles.map((c, i) => {
-              const dyAnterior = i > 0 ? (i - 1) % 2 ? 24 : 6 : 6;
               const marca = c.ola !== olaAnterior ? ((olaAnterior = c.ola), `${m.olaPrefijo} ${c.ola}`) : "";
-              const dy = i % 2 ? 24 : 6;
               const esTuya = tuCiudad ? normalizar(tuCiudad.nombre) === normalizar(c.nombre) : false;
               const total = c.espera ?? conteoDe(conteos, c.nombre, c.pais);
               return (
-                <li
-                  key={c.id}
-                  className={`rh-ciudad rh-hub${esTuya ? " es-tuya" : ""}`}
-                  style={{ ["--dy" as string]: `${dy}px` }}
-                >
+                <li key={c.id} className={`rh-ciudad rh-hub${esTuya ? " es-tuya" : ""}`}>
                   {marca && <span className="rh-ola">{marca}</span>}
-                  {i > 0 && (
-                    <svg className="rh-seg" viewBox="0 0 100 48" preserveAspectRatio="none" aria-hidden="true">
-                      <path
-                        d={`M 0 ${dyAnterior + 5} C 50 ${dyAnterior + 5}, 50 ${dy + 5}, 100 ${dy + 5}`}
-                        vectorEffect="non-scaling-stroke"
-                      />
-                    </svg>
-                  )}
                   <span className="rh-nodo" aria-hidden="true" />
                   <article>
                     <small>
@@ -299,12 +273,12 @@ export function MapaExpansion({
                     <dl>
                       <div>
                         <dt>{m.etiquetas.espera}</dt>
-                        <dd className={total == null ? "rh-serif rh-sin" : "rh-serif"}>{numero(total)}</dd>
+                        <dd className={total == null ? "rh-num rh-sin" : "rh-num"}>{countOr(total, "Por confirmar")}</dd>
                       </div>
                       <div>
                         <dt>{m.etiquetas.circulos}</dt>
-                        <dd className={c.circulos == null ? "rh-serif rh-sin" : "rh-serif"}>
-                          {numero(c.circulos)}
+                        <dd className={c.circulos == null ? "rh-num rh-sin" : "rh-num"}>
+                          {countOr(c.circulos, "En formación")}
                         </dd>
                       </div>
                     </dl>
@@ -315,14 +289,12 @@ export function MapaExpansion({
                         ? m.anfitriona
                         : total != null && total > 0
                           ? m.enFormacionConteo.replace("{n}", total.toLocaleString("es-MX"))
-                          : conteos
-                            ? m.seDeLasPrimeras.replace("{ciudad}", c.nombre)
-                            : m.enFormacion}
+                          : m.enFormacion}
                     </p>
-                    <p className="rh-ciudad-meta">{c.zona}</p>
+                    <p className="rh-ciudad-meta">{timeZoneLabel(c.zona)}</p>
                     <p className="rh-enc">{c.encuentros.join(" · ")}</p>
                     <button type="button" className="rh-btn rh-btn-sm rh-btn-oro" onClick={() => elegirDelMapa(c)}>
-                      {m.seDeLasPrimeras.replace("{ciudad}", c.nombre)}
+                      {m.sumarme.replace("{ciudad}", c.nombre)}
                       <Flecha />
                     </button>
                   </article>
@@ -344,7 +316,7 @@ export function MapaExpansion({
             <li className="rh-ciudad rh-mundo">
               <span className="rh-nodo" aria-hidden="true" />
               <article>
-                <small>{String(totalTarjetas).padStart(2, "0")}</small>
+                <small>{m.mundoEtiqueta}</small>
                 <h3 className="rh-serif">{m.mundoT}</h3>
                 <p>{m.mundoD}</p>
                 <p className="rh-cierre-band rh-serif">
@@ -355,22 +327,10 @@ export function MapaExpansion({
           </ol>
         </div>
 
-        <p className="rh-hz-ayuda">
+        <p className="rh-hz-ayuda" role="note">
           {m.ayuda}
-          <span aria-hidden="true">→</span>
+          <span aria-hidden="true"> →</span>
         </p>
-
-        <div className="rh-hz-ruta" aria-hidden="true">
-          <div />
-        </div>
-
-        <div className="rh-hz-pie" aria-hidden="true">
-          <p className="rh-hz-guia">{m.guia}</p>
-          <p className="rh-hz-cuenta">
-            01 — {String(totalTarjetas - 1).padStart(2, "0")} · América al mundo
-          </p>
-        </div>
-      </div>
     </section>
   );
 }

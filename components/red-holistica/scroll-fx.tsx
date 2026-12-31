@@ -10,12 +10,11 @@
  * Además:
  *  - Reveal: `[data-rv]` recibe `.is-in` al entrar en pantalla. La clase
  *    `.rh-js` se añade al montar, así que **sin JS el contenido es visible**.
- *  - Scroll lateral anclado: `[data-hz]` (sección alta) mueve su
- *    `[data-hz-pista]` con `translateX`. Solo ≥768px y sin reduced-motion; en
- *    móvil el mapa es un carrusel nativo con snap y el scroll vertical nunca
- *    queda atrapado.
+ *    El revelado solo desplaza; nunca cambia la opacidad hasta que entra.
  *
- * Solo se animan `transform` y `opacity`. Nada de librerías.
+ * La sección «De América al mundo» es una franja con carrusel nativo
+ * (`scroll-snap`) en todos los anchos: sin anclaje, sin espaciador fijo y sin
+ * transformaciones de pista. Nada de librerías.
  */
 import { useEffect } from "react";
 
@@ -25,9 +24,6 @@ export function ScrollFx() {
     if (!raiz) return undefined;
 
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
-    /* El anclado horizontal solo en escritorio ancho; en 768px (tablet) el
-       carrusel con snap evita que la sección oscura se recorte o quede vacía. */
-    const escritorio = window.matchMedia("(min-width: 1024px)");
     const aplicarReduce = () => raiz.classList.toggle("rh-rm", reduce.matches);
     aplicarReduce();
     raiz.classList.add("rh-js");
@@ -51,31 +47,10 @@ export function ScrollFx() {
       objetivos.forEach((el) => el.classList.add("is-in"));
     }
 
-    /* --------------------------- scroll + anclado -------------------------- */
-    const ancladas = Array.from(raiz.querySelectorAll<HTMLElement>("[data-hz]"));
+    /* ------------------------------- scroll ------------------------------- */
     const oscuras = Array.from(raiz.querySelectorAll<HTMLElement>("[data-nav-oscura]"));
     const nav = raiz.querySelector<HTMLElement>(".rh-nav");
     let pendiente = false;
-
-    /**
-     * Alto de cada sección anclada = viewport + lo que sobresale la pista.
-     * Se mide (no se estima) para que el recorrido horizontal coincida con el
-     * vertical; `scrollWidth` no cambia con `transform`, así que es estable.
-     */
-    const medir = () => {
-      const anclar = escritorio.matches && !reduce.matches;
-      for (const seccion of ancladas) {
-        if (!anclar) {
-          seccion.style.removeProperty("--alto-hz");
-          continue;
-        }
-        const visor = seccion.querySelector<HTMLElement>("[data-hz-visor]");
-        const pista = seccion.querySelector<HTMLElement>("[data-hz-pista]");
-        if (!visor || !pista) continue;
-        const sobra = Math.max(0, pista.scrollWidth - visor.clientWidth);
-        seccion.style.setProperty("--alto-hz", `${Math.round(window.innerHeight + sobra * 1.06)}px`);
-      }
-    };
 
     const marcarNav = () => {
       if (!nav) return;
@@ -94,38 +69,6 @@ export function ScrollFx() {
       raiz.style.setProperty("--sy", String(Math.round(y)));
       raiz.style.setProperty("--p", String(recorrido > 0 ? Math.min(1, Math.max(0, y / recorrido)) : 0));
 
-      const anclar = escritorio.matches && !reduce.matches;
-      for (const seccion of ancladas) {
-        const pista = seccion.querySelector<HTMLElement>("[data-hz-pista]");
-        const visor = seccion.querySelector<HTMLElement>("[data-hz-visor]");
-        if (!pista || !visor) continue;
-        if (!anclar || seccion.dataset.nopin === "1") {
-          pista.style.transform = "";
-          seccion.style.setProperty("--k", "0");
-          continue;
-        }
-        /* Si un ancestro rompe `position: sticky`, se desactiva el anclado y
-           queda el carrusel (evita bloques oscuros vacíos al hacer scroll). */
-        const caja = seccion.getBoundingClientRect();
-        if (caja.top < -30 && caja.bottom > window.innerHeight + 30) {
-          const pegado = seccion.firstElementChild?.getBoundingClientRect().top ?? 0;
-          const fallos = Number(seccion.dataset.fallos ?? 0) + (Math.abs(pegado) > 4 ? 1 : 0);
-          seccion.dataset.fallos = String(fallos);
-          if (fallos > 6) {
-            seccion.dataset.nopin = "1";
-            seccion.style.removeProperty("--alto-hz");
-            pista.style.transform = "";
-            continue;
-          }
-        }
-        const arriba = caja.top + y;
-        const disponible = Math.max(1, seccion.offsetHeight - window.innerHeight);
-        const k = Math.min(1, Math.max(0, (y - arriba) / disponible));
-        const sobra = Math.max(0, pista.scrollWidth - visor.clientWidth);
-        pista.style.transform = `translate3d(${(-k * sobra).toFixed(1)}px,0,0)`;
-        seccion.style.setProperty("--k", k.toFixed(4));
-      }
-
       marcarNav();
     };
 
@@ -135,30 +78,12 @@ export function ScrollFx() {
       requestAnimationFrame(pintar);
     };
 
-    /** Cambió el número de tarjetas (filtro o búsqueda): remedir y repintar. */
-    const rehacer = () => {
-      medir();
-      pedir();
-    };
-
-    const observados: MutationObserver[] = [];
-    if ("MutationObserver" in window) {
-      for (const seccion of ancladas) {
-        const pista = seccion.querySelector<HTMLElement>("[data-hz-pista]");
-        if (!pista) continue;
-        const observadorPista = new MutationObserver(rehacer);
-        observadorPista.observe(pista, { childList: true });
-        observados.push(observadorPista);
-      }
-    }
+    const rehacer = () => pedir();
 
     window.addEventListener("scroll", pedir, { passive: true });
     window.addEventListener("resize", rehacer);
     reduce.addEventListener("change", aplicarReduce);
     reduce.addEventListener("change", rehacer);
-    escritorio.addEventListener("change", rehacer);
-    document.fonts?.ready.then(rehacer).catch(() => {});
-    medir();
     pintar();
 
     return () => {
@@ -166,9 +91,7 @@ export function ScrollFx() {
       window.removeEventListener("resize", rehacer);
       reduce.removeEventListener("change", aplicarReduce);
       reduce.removeEventListener("change", rehacer);
-      escritorio.removeEventListener("change", rehacer);
       observador?.disconnect();
-      observados.forEach((o) => o.disconnect());
     };
   }, []);
 

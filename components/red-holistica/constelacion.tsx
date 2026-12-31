@@ -85,25 +85,44 @@ export function Constelacion({
     const out: Resultado[] = [];
 
     /* PR 2: con registros reales, la constelación conecta a casas y
-       experiencias publicadas; las semillas solo quedan si no hay base. */
+       experiencias publicadas; las semillas solo quedan si no hay base.
+       Una entrada por CASA: sus experiencias se pliegan dentro, así la
+       misma casa nunca aparece dos veces en los resultados. */
     if (hayReales) {
+      const experienciasPorCasa = new Map<string, typeof experiencias>();
+      for (const exp of experiencias) {
+        const clave = exp.casaId ?? `nombre:${exp.casaNombre}`;
+        const lista = experienciasPorCasa.get(clave);
+        if (lista) lista.push(exp);
+        else experienciasPorCasa.set(clave, [exp]);
+      }
       for (const casa of casas) {
         if (!enCiudad(casa.ciudad)) continue;
-        const etiquetas = [...casa.practicas, ...casa.necesidades, casa.tipo, casa.nombre];
+        const propias = experienciasPorCasa.get(casa.id) ?? [];
+        const etiquetas = [
+          ...casa.practicas, ...casa.necesidades, casa.tipo, casa.nombre,
+          ...propias.flatMap((exp) => [...exp.practicas, ...exp.necesidades, exp.tipo, exp.titulo]),
+        ];
         if (coincideTexto(etiquetas, termino)) {
+          const agenda = propias.length > 0
+            ? `${propias.length} ${propias.length === 1 ? "experiencia" : "experiencias"}`
+            : "agenda en formación";
           out.push({
             id: casa.id,
             tipo: "casa",
             titulo: casa.nombre,
             lugar: `${casa.ciudad}, ${casa.pais}`,
-            detalle: `${casa.esDemo ? copyEcosistema.casas.semilla : copyEcosistema.casas.real} · ${casa.anfitriona || "anfitriona por confirmar"} · cupo ${casa.capacidad}`,
+            detalle: `${casa.esDemo ? copyEcosistema.casas.semilla : copyEcosistema.casas.real} · ${casa.anfitriona || "anfitriona por confirmar"} · cupo ${casa.capacidad} · ${agenda}`,
             destino: "#casas",
-            etiquetas: [...casa.practicas, ...casa.necesidades],
+            etiquetas: [...new Set([...casa.practicas, ...casa.necesidades, ...propias.flatMap((exp) => [...exp.practicas, ...exp.necesidades])])],
           });
         }
       }
+      /* Experiencia publicada cuya casa no está en la lectura: una entrada
+         propia, sin duplicar las de las casas ya listadas. */
       for (const exp of experiencias) {
         if (!enCiudad(exp.ciudad)) continue;
+        if (exp.casaId && casas.some((casa) => casa.id === exp.casaId)) continue;
         const etiquetas = [...exp.practicas, ...exp.necesidades, exp.tipo, exp.titulo, exp.casaNombre];
         if (coincideTexto(etiquetas, termino)) {
           out.push({

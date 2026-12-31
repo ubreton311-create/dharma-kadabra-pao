@@ -84,8 +84,17 @@ export function aPerfilMatch(fila: FilaPerfil): PerfilMatch {
 /* ------------------------------- validación ------------------------------- */
 
 const zonaIana = z.string().trim().max(64).refine(
-  (valor) => valor === "" || /^[A-Za-z_]+\/[A-Za-z0-9_+\-/]+$/.test(valor),
-  "Usa una zona IANA (p. ej. America/Tijuana).",
+  (valor) => {
+    if (valor === "") return true;
+    if (!/^[A-Za-z_]+\/[A-Za-z0-9_+\-/]+$/.test(valor)) return false;
+    try {
+      new Intl.DateTimeFormat("es-MX", { timeZone: valor });
+      return true;
+    } catch {
+      return false;
+    }
+  },
+  "Usa una zona IANA válida (p. ej. America/Tijuana).",
 );
 
 export const perfilHolisticoSchema = z.object({
@@ -186,7 +195,14 @@ export interface MatchDb extends TxMatch {
 }
 
 export type ResultadoInteres =
-  | { ok: true; estado: "PENDING" | "MUTUAL" | "DECLINED"; perfil: PerfilMatch; id: string }
+  | {
+      ok: true;
+      estado: "PENDING" | "MUTUAL" | "DECLINED";
+      perfil: PerfilMatch;
+      id: string;
+      /** `true` solo si esta llamada transicionó el interés a MUTUAL (nunca en reintentos). */
+      recienMutuo?: boolean;
+    }
   | { ok: false; code: "NO_DISPONIBLE" | "PROPIO" | "ERROR_BD"; error: string };
 
 /**
@@ -238,6 +254,9 @@ export async function registrarInteres(
       });
 
       const estado = reciproco ? "MUTUAL" : "PENDING";
+      /* La transición a MUTUAL ocurre una sola vez por dirección: reintentar
+         (doble clic, reenvío) no vuelve a avisar a nadie. */
+      const recienMutuo = estado === "MUTUAL" && existente?.status !== "MUTUAL";
       let fila: FilaInteres;
       if (existente && existente.status !== "BLOCKED") {
         fila = await tx.matchInterest.update({
@@ -257,7 +276,7 @@ export async function registrarInteres(
       if (reciproco && reciproco.status !== "MUTUAL") {
         await tx.matchInterest.update({ where: { id: reciproco.id }, data: { status: "MUTUAL" } });
       }
-      return { ok: true, estado, perfil, id: fila.id } as ResultadoInteres;
+      return { ok: true, estado, perfil, id: fila.id, recienMutuo } as ResultadoInteres;
     }, { isolationLevel: "Serializable" });
   } catch (error) {
     console.error("[holistica/match] No se pudo registrar el interés:", error);

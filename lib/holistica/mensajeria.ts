@@ -352,7 +352,7 @@ export async function enviarMensaje(
       await crearNotificacionHolistica(db, {
         customerId: destinatario,
         kind: "NEW_MESSAGE",
-        title: "Tienes un nuevo mensaje consciente",
+        title: "Tienes un mensaje nuevo",
         body: "Entró a tu bandeja de la Red Holística. Solo tú y la otra persona pueden verlo.",
         targetUrl: `/mi-cuenta/conversaciones?c=${encodeURIComponent(conversationId)}`,
         actorId: senderCustomerId,
@@ -455,7 +455,7 @@ export async function marcarLeidos(
   const autorizacion = await autorizarConversacion(db, customerId, conversationId);
   if (!autorizacion.ok) return autorizacion;
   const ahora = new Date();
-  const where = { conversationId, senderCustomerId: { not: customerId }, readAt: null };
+  const where = { conversationId, senderCustomerId: { not: customerId }, readAt: null, status: "PUBLISHED" };
   try {
     if (db.matchMessage.updateMany) {
       const res = await db.matchMessage.updateMany({ where, data: { readAt: ahora } });

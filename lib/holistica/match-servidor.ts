@@ -140,32 +140,42 @@ export async function registrarMiInteres(customerId: string, datos: InteresInput
   const db = await cargarDbMatch();
   if (!db) return { ok: false, code: "ERROR_BD", error: "El match real aún no está disponible. Puedes explorar los ejemplos mientras tanto." } as ResultadoInteres;
   const resultado = await registrarInteres(db, customerId, datos);
-  if (resultado.ok && resultado.estado === "MUTUAL") {
+  /* Idempotente: avisamos MATCH_MUTUAL solo cuando ESTA llamada transicionó a
+     MUTUAL, y solo si aún no existe un aviso del mismo par (actor) para esta
+     intención. Reintentos y dobles clics no duplican los 2 avisos. */
+  if (resultado.ok && resultado.estado === "MUTUAL" && resultado.recienMutuo) {
     const perfil = await db.holisticMatchProfile.findUnique({ where: { id: datos.toProfileId } }).catch(() => null);
     const otraId = perfil?.customerId;
     if (otraId && otraId !== customerId) {
       const notif = db as unknown as NotificacionDb;
+      /* ¿Ya avisamos a alguna de las dos personas por esta misma transición? */
+      const yaAvisados = notif.holisticNotification?.findMany
+        ? await notif.holisticNotification.findMany({
+            where: {
+              kind: "MATCH_MUTUAL",
+              OR: [
+                { customerId, actorId: otraId },
+                { customerId: otraId, actorId: customerId },
+              ],
+            },
+            take: 4,
+          }).catch(() => [] as { customerId: string; actorId: string | null }[])
+        : [];
+      const avisados = new Set(yaAvisados.map((n) => `${n.customerId}:${n.actorId ?? ""}`));
       const mutuoKey = `holistica:mutual:${[customerId, otraId].sort().join(":")}:${datos.intention}`;
-      await Promise.all([
-        crearNotificacionHolistica(notif, {
-          customerId,
-          kind: "MATCH_MUTUAL",
-          title: "Match consciente · ambas intenciones coinciden",
-          body: `Ahora pueden conversar con consentimiento mutuo en la intención «${datos.intention}».`,
-          targetUrl: "/mi-cuenta/conversaciones",
-          actorId: otraId,
-          idempotencyKey: `${mutuoKey}:${customerId}`,
-        }),
-        crearNotificacionHolistica(notif, {
-          customerId: otraId,
-          kind: "MATCH_MUTUAL",
-          title: "Match consciente · ambas intenciones coinciden",
-          body: `Ahora pueden conversar con consentimiento mutuo en la intención «${datos.intention}».`,
-          targetUrl: "/mi-cuenta/conversaciones",
-          actorId: customerId,
-          idempotencyKey: `${mutuoKey}:${otraId}`,
-        }),
-      ]);
+      const aviso = (destinoId: string, actorId: string) =>
+        avisados.has(`${destinoId}:${actorId}`)
+          ? Promise.resolve(false)
+          : crearNotificacionHolistica(notif, {
+              customerId: destinoId,
+              kind: "MATCH_MUTUAL",
+              title: "Coincidieron · match consciente",
+              body: `Ahora pueden conversar con consentimiento mutuo en la intención «${datos.intention}».`,
+              targetUrl: "/mi-cuenta/conversaciones",
+              actorId,
+              idempotencyKey: `${mutuoKey}:${destinoId}`,
+            });
+      await Promise.all([aviso(customerId, otraId), aviso(otraId, customerId)]);
     }
   }
   return resultado;

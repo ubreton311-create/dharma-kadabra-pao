@@ -79,11 +79,27 @@ export const solicitudCasaSchema = z.object({
 });
 export type SolicitudCasaInput = z.infer<typeof solicitudCasaSchema>;
 
+/** `true` solo si `Intl.DateTimeFormat` reconoce la zona (IANA real). */
+export function esZonaIanaValida(valor: string): boolean {
+  const limpia = valor.trim();
+  if (!limpia || limpia.length > 64) return false;
+  if (!/^[A-Za-z_]+\/[A-Za-z0-9_+\-/]+$/.test(limpia)) return false;
+  try {
+    new Intl.DateTimeFormat("es-MX", { timeZone: limpia });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const zonaIana = z
   .string()
   .trim()
   .max(64)
-  .refine((valor) => valor === "" || /^[A-Za-z_]+\/[A-Za-z0-9_+\-/]+$/.test(valor), "Usa una zona IANA (p. ej. America/Tijuana).");
+  .refine(
+    (valor) => valor === "" || esZonaIanaValida(valor),
+    "Usa una zona IANA válida (p. ej. America/Tijuana).",
+  );
 
 export const nodoSchema = z.object({
   ciudad: z.string().trim().min(2, "Escribe la ciudad.").max(80),
@@ -931,12 +947,14 @@ export async function ejecutarAccionAdmin(
         const actual = await db.experienceReservation.findUnique({ where: { id: accion.id } });
         if (!actual) return { ok: false, code: "NO_ENCONTRADO", error: "No encontramos esa reserva." };
         const estado = accion.accion === "confirmar" ? "CONFIRMED" : "CANCELLED";
+        /* Idempotente: re-aplicar la misma acción no vuelve a avisar. */
+        const yaEnEstado = actual.status === estado;
         const nota = accion.motivo ? ` | ${accion.motivo}`.slice(0, 240) : "";
         const dato = await db.experienceReservation.update({
           where: { id: accion.id },
           data: { status: estado, notes: `${String(actual.notes ?? "")}${nota}`.slice(0, 240) },
         });
-        if (typeof actual.customerId === "string" && actual.customerId) {
+        if (!yaEnEstado && typeof actual.customerId === "string" && actual.customerId) {
           /* Import diferido: `notifications` arrastra `community/email` →
              `community/db` → `prisma`, que nunca debe cargar en el import-path. */
           const { crearNotificacionHolistica } = await import("./notifications");
@@ -956,11 +974,13 @@ export async function ejecutarAccionAdmin(
         const actual = await db.houseProfessionalApplication.findFirst({ where: { id: accion.id } });
         if (!actual) return { ok: false, code: "NO_ENCONTRADO", error: "No encontramos esa solicitud." };
         const estado = accion.accion === "aprobar" ? "APPROVED" : "REJECTED";
+        /* Idempotente: re-aplicar la misma acción no vuelve a avisar. */
+        const yaEnEstado = actual.status === estado;
         const dato = await db.houseProfessionalApplication.update({
           where: { id: accion.id },
           data: { status: estado, reviewNote: accion.motivo, reviewedBy: principal.id || principal.email, reviewedAt: ahora },
         });
-        if (typeof actual.customerId === "string" && actual.customerId) {
+        if (!yaEnEstado && typeof actual.customerId === "string" && actual.customerId) {
           /* Import diferido (misma razón que en «reserva»). */
           const { crearNotificacionHolistica } = await import("./notifications");
           await crearNotificacionHolistica(db as unknown as NotificacionDb, {

@@ -323,7 +323,7 @@ test("el mazo de match ofrece intención privada, compatibilidad y lista por ciu
   assert.ok(mazo.includes("setPointerCapture"));
   assert.ok(mazo.includes("rh:tab"));
   assert.ok(mazo.includes("enFormacionConteo"));
-  assert.ok(mazo.includes("seDeLasPrimeras"));
+  assert.ok(mazo.includes("enFormacion"), "ciudades sin dato honesto · En formación");
 });
 
 test("Cozy, círculos y encuentros conviven como comunidad viva con memoria opt-in", () => {
