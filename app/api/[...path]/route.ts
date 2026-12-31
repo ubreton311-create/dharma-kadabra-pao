@@ -82,6 +82,11 @@ import * as holisticasExperiencias from "../holistica/experiencias/handler";
 import * as holisticasReservas from "../holistica/reservas/handler";
 import * as holisticasSolicitudesCasa from "../holistica/solicitudes-casa/handler";
 import * as holisticasAdmin from "../holistica/admin/handler";
+import * as matchPerfiles from "../holistica/match/perfiles/handler";
+import * as matchPerfil from "../holistica/match/perfil/handler";
+import * as matchIntereses from "../holistica/match/intereses/handler";
+import * as matchAdmin from "../holistica/match/admin/handler";
+import * as matchCozy from "../holistica/match/cozy/handler";
 import * as userById from "../users/[id]/handler";
 
 export const dynamic = "force-dynamic";
@@ -225,6 +230,11 @@ const routeHandlers: Record<string, HandlerGroup> = {
   "holistica/reservas": { POST: holisticasReservas.POST },
   "holistica/solicitudes-casa": { POST: holisticasSolicitudesCasa.POST },
   "holistica/admin": { GET: holisticasAdmin.GET, POST: holisticasAdmin.POST, PATCH: holisticasAdmin.PATCH },
+  "holistica/match/perfiles": { GET: matchPerfiles.GET },
+  "holistica/match/perfil": { GET: matchPerfil.GET, PUT: matchPerfil.PUT },
+  "holistica/match/intereses": { GET: matchIntereses.GET, POST: matchIntereses.POST },
+  "holistica/match/admin": { GET: matchAdmin.GET, PATCH: matchAdmin.PATCH },
+  "holistica/match/cozy": { GET: matchCozy.GET },
 };
 
 /**

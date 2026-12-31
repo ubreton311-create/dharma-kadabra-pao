@@ -126,6 +126,10 @@ model Customer {
   cozyMemoryConsent        CozyMemoryConsent?
   // PR 2 · Ecosistema holístico: reservas de la clienta (opcional; también hay envíos como invitada).
   holisticReservations      ExperienceReservation[]
+  // PR 3 · Match holístico: perfil propio (opt-in) e intereses emitidos/recibidos.
+  holisticMatchProfile      HolisticMatchProfile?
+  matchInterestsFrom        MatchInterest[]             @relation("MatchInterestFrom")
+  matchInterestsTo          MatchInterest[]             @relation("MatchInterestTo")
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 }
@@ -1238,4 +1242,71 @@ model HouseProfessionalApplication {
 
   @@index([status, createdAt])
   @@index([contactEmail])
+}
+
+
+// ==========================================================================
+// PR 3 · Match holístico real (BLOQUE 100% ADITIVO)
+// --------------------------------------------------------------------------
+// `MemberProfile` y `Circle` ya existen: aquí NO se duplican. Solo se añaden
+// las relaciones inversas en `Customer` (arriba), una enum y dos modelos.
+// Tras fusionar ejecutar: npx prisma generate && npx prisma db push
+// ==========================================================================
+
+enum MatchInterestStatus {
+  PENDING
+  MUTUAL
+  DECLINED
+  BLOCKED
+}
+
+/// Perfil de match de una clienta. Opt-in: `isDiscoverable` nace apagado.
+model HolisticMatchProfile {
+  id             String   @id @default(cuid())
+  customerId     String   @unique
+  customer       Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  displayName    String
+  ageRange       String?
+  city           String
+  stateRegion    String   @default("")
+  country        String   @default("")
+  timezone       String   @default("")
+  /// Claves de intención: amor | tribu | proposito | sanacion
+  intentions     String[] @default([])
+  practices      String[] @default([])
+  lifeMoment     String   @default("")
+  frase          String   @default("")
+  isDiscoverable Boolean  @default(false)
+  showCity       Boolean  @default(true)
+  isDemo         Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  interestsReceived MatchInterest[]
+
+  @@index([isDiscoverable, city])
+  @@index([city, country])
+}
+
+/// Interés privado. Solo se vuelve MUTUAL cuando ambas partes se interesan.
+/// `toCustomerId` se guarda desnormalizado para verificar reciprocidad sin
+/// inventar perfiles ajenos. `DECLINED` = «Pasar» (no vuelve a mostrarse).
+model MatchInterest {
+  id             String              @id @default(cuid())
+  fromCustomerId String
+  fromCustomer   Customer            @relation("MatchInterestFrom", fields: [fromCustomerId], references: [id], onDelete: Cascade)
+  toProfileId    String
+  toProfile      HolisticMatchProfile @relation(fields: [toProfileId], references: [id], onDelete: Cascade)
+  toCustomerId   String
+  toCustomer     Customer            @relation("MatchInterestTo", fields: [toCustomerId], references: [id], onDelete: Cascade)
+  intention      String
+  status         MatchInterestStatus @default(PENDING)
+  note           String              @default("")
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  @@unique([fromCustomerId, toProfileId, intention])
+  @@index([fromCustomerId, status])
+  @@index([toCustomerId, status])
+  @@index([intention, status])
 }

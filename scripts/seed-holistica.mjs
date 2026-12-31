@@ -114,6 +114,15 @@ async function reporte() {
     prisma.experienceReservation.count(), prisma.houseProfessionalApplication.count(),
   ]);
   console.log(`[seed:holistica] Inventario real → CityHub ${hubs} · Casas ${casas} · Experiencias ${experiencias} · Reservas ${reservas} · Solicitudes ${solicitudes}`);
+  /* PR 3: conteos de match en un bloque aparte; si el bloque de schema aún no
+     se aplicó, este seed PR 2 sigue siendo útil y no falla. */
+  try {
+    const perfiles = await prisma.holisticMatchProfile.count({ where: { isDiscoverable: true } });
+    const mutuales = await prisma.matchInterest.count({ where: { status: "MUTUAL" } });
+    console.log(`[seed:holistica] Match (PR 3) → Perfiles visibles ${perfiles} · Matches mutuos ${mutuales}. Los 4 ejemplos semilla viven en código, sin clientas inventadas.`);
+  } catch {
+    console.warn("[seed:holistica] Tablas del match PR 3 aún sin aplicar; corre `npx prisma db push` cuando fusiones el bloque.");
+  }
   return { hubs, casas, experiencias, reservas, solicitudes };
 }
 

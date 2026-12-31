@@ -19,7 +19,8 @@
     "seed:waitlist": "node scripts/seed-waitlist.mjs",
     "seed:circles": "node scripts/seed-circles.mjs",
     "seed:academia": "node scripts/seed-academia.mjs",
-    "seed:holistica": "node scripts/seed-holistica.mjs"
+    "seed:holistica": "node scripts/seed-holistica.mjs",
+    "seed:matches": "node scripts/seed-matches.mjs"
   },
   "dependencies": {
     "@fullcalendar/core": "^6.1.19",
