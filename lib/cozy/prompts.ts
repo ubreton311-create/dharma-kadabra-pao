@@ -48,6 +48,70 @@ export function bloqueMemoria(memorias: readonly string[]): string {
   ].join("\n");
 }
 
+/* -------------------------------------------------------------------------- */
+/*  PR 7A · Personalidad configurable                                          */
+/* -------------------------------------------------------------------------- */
+
+import type {
+  CozyConciseness,
+  CozyLanguage,
+  CozyPreferenceNormalized,
+  CozyTone,
+} from "./preferences";
+
+const TONO_INSTRUCCIONES: Record<CozyTone, string> = {
+  SERENA:
+    "- Tono SERENA: cálido, boutique y no directivo. Acompaña con frases cortas; no sermonees ni des órdenes.",
+  GUIA:
+    "- Tono GUÍA: cercano y conversacional, como una amiga consciente. Pregunta y acompaña sin imponer.",
+  MAESTRA:
+    "- Tono MAESTRA: explica conceptos con calma y, cuando aplique, cita fuentes de la Academia o de Dharma Kadabra. No inventes fuentes.",
+  COACH:
+    "- Tono COACH: propone preguntas de acción y compromisos pequeños y verificables. No invadas ni presiones.",
+};
+
+const CONCISION_INSTRUCCIONES: Record<CozyConciseness, string> = {
+  BREVE: "- Concisión BREVE: responde en 2-4 oraciones, yendo a lo esencial.",
+  BALANCEADA: "- Concisión BALANCEADA: respuestas de chat con párrafos cortos.",
+  PROFUNDA:
+    "- Concisión PROFUNDA: desarrolla un poco más las ideas, sin alejarte de la práctica ni llenar de teoría.",
+};
+
+const IDIOMA_INSTRUCCIONES: Record<CozyLanguage, string> = {
+  es: "- Idioma: responde en español mexicano, natural y sereno.",
+  en: "- Idioma: responde en inglés, con la misma calidez y claridad.",
+  pt: "- Idioma: responde en portugués, con la misma calidez y claridad.",
+};
+
+/**
+ * Prompt del sistema de Cozy con personalidad.
+ *
+ * Sin preferencia (o con la preferencia por defecto) devuelve exactamente
+ * `SYSTEM_PROMPT_COZY`: el comportamiento histórico no cambia. Con una
+ * preferencia distinta, añade el tono, la concisión y el idioma elegidos sin
+ * tocar los límites (no es Paola, no diagnostica, no decide, deriva a humano).
+ */
+export function systemPromptCozy(
+  preferencia?: CozyPreferenceNormalized | null,
+): string {
+  if (!preferencia) return SYSTEM_PROMPT_COZY;
+  // Valores por defecto de `COZY_PREFERENCE_DEFAULT` (preferences.ts).
+  const esDefault =
+    preferencia.tone === "SERENA" &&
+    preferencia.conciseness === "BALANCEADA" &&
+    preferencia.language === "es";
+  if (esDefault) return SYSTEM_PROMPT_COZY;
+  return [
+    SYSTEM_PROMPT_COZY,
+    "",
+    "## Cómo quieres que te acompañe",
+    TONO_INSTRUCCIONES[preferencia.tone],
+    CONCISION_INSTRUCCIONES[preferencia.conciseness],
+    IDIOMA_INSTRUCCIONES[preferencia.language],
+    "- Mantén siempre los límites: no eres Paola, no diagnostica, no decides por la persona y deriva a una persona real cuando corresponda.",
+  ].join("\n");
+}
+
 /** Título inicial de una conversación: primeras palabras del primer mensaje. */
 export function tituloDesdeMensaje(contenido: string): string {
   const unaLinea = contenido.replace(/\s+/g, " ").trim();

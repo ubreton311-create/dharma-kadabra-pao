@@ -15,7 +15,7 @@ import {
   cozyRagEnabled,
   cozySessionGate,
 } from "../../../../../../lib/cozy/access";
-import { MENSAJE_MAX, enviarMensaje, memoriasParaPrompt } from "../../../../../../lib/cozy/service";
+import { MENSAJE_MAX, enviarMensaje, memoriasParaPrompt, obtenerPreferencia } from "../../../../../../lib/cozy/service";
 import { resolverProveedor } from "../../../../../../lib/cozy/provider";
 import { canAccess } from "../../../../../../lib/entitlements";
 import { failure, gateFailure } from "../../../../../../lib/community/http";
@@ -80,6 +80,8 @@ export async function POST(request: Request, context: Context) {
     });
     const contextoRed = bloqueContextoCozy(red.sugerencias, red.ciudad);
     const provider = resolverProveedor();
+    /* PR 7A: personalidad propia; sin fila = prompt histórico (por defecto). */
+    const preferencia = await obtenerPreferencia(gate.customerId).catch(() => null);
     const resultado = await enviarMensaje({
       customerId: gate.customerId,
       conversationId: id,
@@ -88,6 +90,9 @@ export async function POST(request: Request, context: Context) {
       memorias,
       ragEnabled: cozyRagEnabled(),
       contextoRed,
+      preferencia,
+      memoriaUsada: memorias.length > 0,
+      ciudad,
     });
     if (!resultado.ok) return failure(resultado);
     return NextResponse.json(resultado.data, { status: 201 });

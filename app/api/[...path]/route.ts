@@ -36,6 +36,7 @@ import * as cozyConversationMessages from "../cozy/conversations/[id]/messages/h
 import * as cozyMemory from "../cozy/memory/handler";
 import * as cozyMemoryById from "../cozy/memory/[id]/handler";
 import * as cozyMemoryConsent from "../cozy/memory/consent/handler";
+import * as cozyPreferences from "../cozy/preferences/handler";
 import * as academia from "../academia/handler";
 import * as academiaBySlug from "../academia/[slug]/handler";
 import * as academiaEnroll from "../academia/[slug]/enroll/handler";
@@ -222,6 +223,7 @@ const routeHandlers: Record<string, HandlerGroup> = {
   "cozy/memory": { GET: cozyMemory.GET, POST: cozyMemory.POST },
   "cozy/memory/[id]": { PATCH: cozyMemoryById.PATCH, DELETE: cozyMemoryById.DELETE },
   "cozy/memory/consent": { GET: cozyMemoryConsent.GET, POST: cozyMemoryConsent.POST },
+  "cozy/preferences": { GET: cozyPreferences.GET, PUT: cozyPreferences.PUT },
   // Academia y bitácora (Fase lógica PR C).
   academia: { GET: academia.GET },
   "academia/[slug]": { GET: academiaBySlug.GET },
@@ -337,6 +339,7 @@ function resolveAcademiaJournalEndpoint(path: string[]) {
  */
 function resolveCozyMemberEndpoint(path: string[]) {
   if (path[0] !== "cozy" || path.length < 2) return null;
+  if (path[1] === "preferences" && path.length === 2) return { key: "cozy/preferences", params: undefined };
   if (path[1] === "conversations") {
     if (path.length === 2) return { key: "cozy/conversations", params: undefined };
     const id = path[2];

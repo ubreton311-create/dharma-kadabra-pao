@@ -15,7 +15,17 @@
  * simulada.
  */
 import { prisma } from "../prisma";
-import { AVISO_DEGRADADO, SYSTEM_PROMPT_COZY, bloqueMemoria, tituloDesdeMensaje } from "./prompts";
+import { AVISO_DEGRADADO, SYSTEM_PROMPT_COZY, bloqueMemoria, systemPromptCozy, tituloDesdeMensaje } from "./prompts";
+import { RESPUESTA_CRISIS, detectarCrisis } from "./crisis";
+import {
+  COZY_PREFERENCE_DEFAULT,
+  preferenceFromInput,
+  preferenceFromRow,
+  type CozyPreferenceInput,
+  type CozyPreferenceNormalized,
+  type CozyPreferenceRow,
+} from "./preferences";
+import { razonesDeTema, type CozyReason } from "./razones";
 import { ErrorProveedor, type AIProvider, type MensajeChat } from "./provider";
 
 /* ----------------------------------- filas ----------------------------------- */
@@ -76,6 +86,7 @@ export interface CozyDb {
   cozyMessage: Delegate<CozyMessageRow>;
   cozyMemory: Delegate<CozyMemoryRow>;
   cozyMemoryConsent: Delegate<CozyMemoryConsentRow>;
+  cozyPreference?: Delegate<CozyPreferenceRow & { id: string; customerId: string }>;
   cozyKnowledgeChunk?: Delegate<{ id: string; source: string; title: string; text: string }>;
 }
 
@@ -466,6 +477,39 @@ export interface ResultadoEnvio {
   degradado: boolean;
   provider: string;
   model: string;
+  /** PR 7A · `true` = señal de crisis: respuesta plantilla, sin proveedor. */
+  crisis: boolean;
+  /** PR 7A · por qué Cozy respondió así (transparencia). */
+  razones: CozyReason[];
+}
+
+/* ------------------------------- preferencias ------------------------------ */
+
+/** Preferencia de personalidad (sin fila = valores por defecto, igual que antes). */
+export async function obtenerPreferencia(
+  customerId: string,
+  db: CozyDb = prismaDb(),
+): Promise<CozyPreferenceNormalized> {
+  if (!db.cozyPreference) return { ...COZY_PREFERENCE_DEFAULT };
+  const fila = await db.cozyPreference.findUnique({ where: { customerId } });
+  return preferenceFromRow(fila);
+}
+
+/** Guarda solo los campos enviados; los valores inválidos caen al default. */
+export async function guardarPreferencia(
+  customerId: string,
+  entrada: CozyPreferenceInput,
+  db: CozyDb = prismaDb(),
+): Promise<CozyPreferenceNormalized> {
+  if (!db.cozyPreference?.upsert) throw new Error("cozyPreference no disponible");
+  const previa = await obtenerPreferencia(customerId, db);
+  const nueva = preferenceFromInput(entrada, previa);
+  await db.cozyPreference.upsert({
+    where: { customerId },
+    create: { customerId, ...nueva },
+    update: { ...nueva },
+  });
+  return nueva;
 }
 
 export async function enviarMensaje(
@@ -480,6 +524,12 @@ export async function enviarMensaje(
     consultaRag?: string;
     /** Contexto de la red presencial REAL (PR 3); vacío = no se inyecta nada. */
     contextoRed?: string;
+    /** PR 7A · personalidad; ausente = prompt histórico sin cambios. */
+    preferencia?: CozyPreferenceNormalized | null;
+    /** PR 7A · ¿se usó memoria consentida en este turno? (solo transparencia). */
+    memoriaUsada?: boolean;
+    /** PR 7A · ciudad del perfil holístico propio (solo transparencia). */
+    ciudad?: string;
   },
   now: Date = new Date(),
   db: CozyDb = prismaDb(),
@@ -520,11 +570,37 @@ export async function enviarMensaje(
     take: 200,
   });
 
+  /* PR 7A · filtro previo de crisis: la plantilla fija sustituye al modelo. */
+  if (detectarCrisis(contenido)) {
+    const assistantRow = await db.cozyMessage.create({
+      data: {
+        conversationId: conversacion.id,
+        role: "assistant",
+        content: RESPUESTA_CRISIS,
+        provider: "crisis-template",
+      },
+    });
+    return {
+      ok: true,
+      data: {
+        userMessage: aMensaje(mensajeUsuario),
+        assistantMessage: aMensaje(assistantRow),
+        degradado: false,
+        provider: "crisis-template",
+        model: "",
+        crisis: true,
+        razones: razonesDeTema("crisis"),
+      },
+    };
+  }
+
   const mensajesPrompt: MensajeChat[] = [
     {
       role: "system",
       content:
-        SYSTEM_PROMPT_COZY + bloqueMemoria(entrada.memorias) + (entrada.contextoRed ? `\n${entrada.contextoRed}` : ""),
+        systemPromptCozy(entrada.preferencia) +
+        bloqueMemoria(entrada.memorias) +
+        (entrada.contextoRed ? `\n${entrada.contextoRed}` : ""),
     },
   ];
 
@@ -584,6 +660,12 @@ export async function enviarMensaje(
       degradado,
       provider: providerNombre,
       model: modelo,
+      crisis: false,
+      razones: razonesDeTema("recomendacion", {
+        memoriaUsada: entrada.memoriaUsada ?? entrada.memorias.length > 0,
+        ciudad: entrada.ciudad,
+        fuentes: entrada.contextoRed ? ["Red Dharma Kadabra (datos reales)"] : [],
+      }),
     },
   };
 }
