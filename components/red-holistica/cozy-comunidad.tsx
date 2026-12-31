@@ -19,9 +19,19 @@ import { cargasCozy, copyEcosistema, type CargaCozy } from "./ecosistema-data";
 import { ciudadesBase, copy, circulosDemo, type CirculoDemo } from "./landing-data";
 import { useSeleccion } from "./seleccion";
 import { Check } from "./simbolos";
+import { PanelCrisis, PorQueSugiero } from "@/components/dk/member/cozy-transparencia";
+import { razonesDeSugerencia, type CozyReason } from "@/lib/cozy/razones";
 
 type SugerenciaUI = { tipo?: string; titulo: string; detalle: string; destino: string; cta?: string; ciudad?: string };
-type Mensaje = { de: "yo" | "cozy"; t: string; fuentes?: string[]; sugerencia?: SugerenciaUI; sugerencias?: SugerenciaUI[] };
+type Mensaje = {
+  de: "yo" | "cozy";
+  t: string;
+  fuentes?: string[];
+  sugerencia?: SugerenciaUI;
+  sugerencias?: SugerenciaUI[];
+  /** PR 7A: por qué se sugiere (transparencia en la demo pública). */
+  razones?: CozyReason[];
+};
 
 const TIPO_SUGERENCIA_LABEL: Record<string, string> = {
   experiencia: "Experiencia",
@@ -218,7 +228,27 @@ export function CozyComunidad({ circulos = circulosDemo }: { circulos?: CirculoD
       fuentes = ["Sin lectura de la base", copyEcosistema.cargas.nota];
     }
     setEscribiendo(false);
-    setChat((prev) => [...prev, { de: "cozy", t: respuesta, fuentes, sugerencias }]);
+    /* PR 7A · transparencia: práctica elegida, ciudad y fuente de la primera propuesta real. */
+    const razones: CozyReason[] = [
+      {
+        clave: "practica",
+        titulo: "Práctica detectada",
+        detalle: `Elegiste «${carga.etiqueta}» y buscamos coincidencias en la base pública.`,
+      },
+      ...(sugerencias[0] && sugerencias[0].tipo
+        ? razonesDeSugerencia(
+            {
+              tipo: sugerencias[0].tipo,
+              titulo: sugerencias[0].titulo,
+              detalle: sugerencias[0].detalle,
+              ciudad: sugerencias[0].ciudad ?? "",
+              esDemo: /ejemplo|semilla/i.test(sugerencias[0].detalle),
+            },
+            { ciudad: sugerencias[0].ciudad ? ciudad?.nombre : undefined },
+          ).filter((r) => r.clave !== "practica")
+        : []),
+    ];
+    setChat((prev) => [...prev, { de: "cozy", t: respuesta, fuentes, sugerencias, razones }]);
   }
 
   function teclasPestana(evento: KeyboardEvent<HTMLDivElement>) {
@@ -282,6 +312,11 @@ export function CozyComunidad({ circulos = circulosDemo }: { circulos?: CirculoD
 
           <p className="rh-chat-nota">{z.nota}</p>
 
+          {/* PR 7A · aviso de seguridad visible en la demo pública, igual que en /mi-cuenta/cozy. */}
+          <div className="mb-4">
+            <PanelCrisis />
+          </div>
+
           <div
             role="tabpanel"
             id="rh-pan-cozy"
@@ -322,6 +357,7 @@ export function CozyComunidad({ circulos = circulosDemo }: { circulos?: CirculoD
               {chat.map((m, i) => (
                 <div key={i} className={m.de === "yo" ? "rh-msg rh-msg-yo" : "rh-msg"}>
                   <p className={`rh-burbuja ${m.de === "yo" ? "rh-b-yo" : "rh-b-cozy"}`}>{m.t}</p>
+                  {m.de === "cozy" && m.razones && m.razones.length > 0 ? <PorQueSugiero razones={m.razones} /> : null}
                   {m.fuentes && (
                     <div className="rh-fuentes" aria-label="Fuentes">
                       {m.fuentes.map((fuente) => (

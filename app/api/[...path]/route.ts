@@ -37,6 +37,7 @@ import * as cozyMemory from "../cozy/memory/handler";
 import * as cozyMemoryById from "../cozy/memory/[id]/handler";
 import * as cozyMemoryConsent from "../cozy/memory/consent/handler";
 import * as cozyPreferences from "../cozy/preferences/handler";
+import * as herramientasResultados from "../herramientas/resultados/handler";
 import * as academia from "../academia/handler";
 import * as academiaBySlug from "../academia/[slug]/handler";
 import * as academiaEnroll from "../academia/[slug]/enroll/handler";
@@ -246,6 +247,7 @@ const routeHandlers: Record<string, HandlerGroup> = {
   "holistica/match/intereses": { GET: matchIntereses.GET, POST: matchIntereses.POST },
   "holistica/match/admin": { GET: matchAdmin.GET, PATCH: matchAdmin.PATCH },
   "holistica/match/cozy": { GET: matchCozy.GET },
+  "herramientas/resultados": { POST: herramientasResultados.POST },
   // PR 4 · mensajería consciente, avisos propios y cola de seguridad.
   "holistica/match/conversaciones": { GET: matchConversaciones.GET, POST: matchConversaciones.POST },
   "holistica/match/conversaciones/[id]/mensajes": { GET: matchMensajes.GET, POST: matchMensajes.POST },

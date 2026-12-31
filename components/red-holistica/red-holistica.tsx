@@ -24,6 +24,7 @@ import { UnirseComoCasa } from "./unirse-casa";
 import { Faq } from "./faq";
 import { Hero } from "./hero";
 import { ListaEspera } from "./lista-espera";
+import { HerramientasRed } from "./herramientas-red";
 import { MapaExpansion } from "./mapa";
 import { MatchDemo } from "./match-demo";
 import { ScrollFx } from "./scroll-fx";
@@ -90,6 +91,7 @@ export default function RedHolistica({
           <Academia />
           <UnirseComoCasa datosReales={datosReales} profesionales={profesionales} />
           <ListaEspera />
+          <HerramientasRed />
           <Faq />
           <Cierre />
         </main>
