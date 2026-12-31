@@ -17,13 +17,25 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { CasaPublica, ExperienciaPublica } from "../../lib/holistica/ecosistema";
 import { agendaTexto } from "../../lib/holistica/agenda";
-import { casasSemilla, copyEcosistema, precioMXN, type TipoExperiencia } from "./ecosistema-data";
+import { casasSemilla, copyEcosistema, precioMXN, timeZoneLabel, type TipoExperiencia } from "./ecosistema-data";
 import { normalizar, regiones } from "./landing-data";
 import { useSeleccion } from "./seleccion";
 import { Flecha } from "./simbolos";
 
 const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 const TIPOS: TipoExperiencia[] = ["Cena de conexión", "Café", "Círculo", "Retiro", "Taller"];
+
+/** Etiqueta humana para la clase de casa (kinds crudos de la base). */
+const TIPOS_CASA: Record<string, string> = {
+  CASA: "Casa",
+  ESTUDIO: "Estudio",
+  CAFE: "Café",
+  CENTRO: "Centro",
+  TIENDA: "Tienda",
+};
+function tipoCasaLabel(tipo: string): string {
+  return TIPOS_CASA[tipo] ?? tipo;
+}
 
 type Tarjeta = {
   id: string;
@@ -45,6 +57,8 @@ type Tarjeta = {
   etiqueta: string;
   esReal: boolean;
   experienciaId?: string;
+  /** Casa a la que pertenece la experiencia (id real de `HolisticHouse` o id semilla). */
+  casaId?: string;
   region: string;
 };
 
@@ -79,9 +93,10 @@ function deSemilla(casa: (typeof casasSemilla)[number]): Tarjeta {
     precioMXN: casa.precioMXN,
     extraMXN: casa.extraMXN ?? null,
     extraEtiqueta: casa.extraEtiqueta ?? "Extra opcional",
-    horario: `${DIAS[dia]}s ${String(h).padStart(2, "0")}:${String(mi).padStart(2, "0")} · ${casa.zona}`,
+    horario: `${DIAS[dia]}s ${String(h).padStart(2, "0")}:${String(mi).padStart(2, "0")} · ${timeZoneLabel(casa.zona)}`,
     etiqueta: copyEcosistema.casas.semilla,
     esReal: false,
+    casaId: casa.id,
     region: casa.region,
   };
 }
@@ -105,15 +120,35 @@ function deExperiencia(exp: ExperienciaPublica): Tarjeta {
     precioMXN: exp.precioMXN,
     extraMXN: exp.extraCopaMXN,
     extraEtiqueta: "Copa de vino opcional",
-    horario: `${fechaLocal(exp.inicio, exp.zona)} · ${exp.zona || "zona por confirmar"}`,
+    horario: `${fechaLocal(exp.inicio, exp.zona)} · ${timeZoneLabel(exp.zona)}`,
     etiqueta: exp.esDemo ? copyEcosistema.casas.semilla : copyEcosistema.casas.real,
     esReal: true,
     experienciaId: exp.id,
+    casaId: exp.casaId ?? `nombre:${normalizar(exp.casaNombre || exp.ciudad)}`,
     region,
   };
 }
 
 type Confirmacion = { folio: string; cupoRestante: number; importe: number | null; esDemo: boolean };
+
+/** Encabezado de casa; sus experiencias viven dentro como `Tarjeta`. */
+type GrupoCasa = {
+  id: string;
+  nombre: string;
+  ciudad: string;
+  estadoRegion: string;
+  pais: string;
+  anfitriona: string;
+  cupoMax: number | null;
+  tipo: string;
+  etiqueta: string;
+  /** Casa ACTIVE real: `true` para etiquetar con datos leídos de la base. */
+  esReal: boolean;
+  verificada: boolean;
+  bookingUrl: string | null;
+  agenda: string;
+  tarjetas: Tarjeta[];
+};
 
 export function CasasYExperiencias({
   experiencias = [],
@@ -156,11 +191,96 @@ export function CasasYExperiencias({
     };
   }, [seleccionada]);
 
-  const visibles = tarjetas.filter(
-    (casa) =>
-      (region === "todas" || casa.region === region) &&
-      (tipo === "todos" || casa.tipo === tipo),
-  );
+  /**
+   * Una tarjeta por CASA, con sus experiencias dentro: la jerarquía
+   * Casa → Experiencia se ve en todas las tarjetas y no se duplica nada
+   * (la misma experiencia jamás aparece en dos sitios).
+   */
+  const grupos = useMemo<GrupoCasa[]>(() => {
+    const visibles = tarjetas.filter(
+      (t) =>
+        (region === "todas" || t.region === region) &&
+        (tipo === "todos" || t.tipo === tipo),
+    );
+    const porCasa = new Map<string, Tarjeta[]>();
+    for (const t of visibles) {
+      const clave = t.casaId ?? t.id;
+      const lista = porCasa.get(clave);
+      if (lista) lista.push(t);
+      else porCasa.set(clave, [t]);
+    }
+
+    const salir: GrupoCasa[] = [];
+    const vistas = new Set<string>();
+
+    if (datosReales) {
+      for (const casa of casas) {
+        const propias = porCasa.get(casa.id) ?? [];
+        vistas.add(casa.id);
+        if (propias.length === 0 && (tipo !== "todos" || region !== "todas")) continue;
+        salir.push({
+          id: casa.id,
+          nombre: casa.nombre,
+          ciudad: casa.ciudad,
+          estadoRegion: casa.estadoRegion,
+          pais: casa.pais,
+          anfitriona: casa.anfitriona,
+          cupoMax: casa.capacidad,
+          tipo: casa.tipo,
+          etiqueta: casa.esDemo ? copyEcosistema.casas.semilla : copyEcosistema.casas.real,
+          esReal: true,
+          verificada: casa.verificada,
+          bookingUrl: casa.bookingUrl?.trim() ? casa.bookingUrl : null,
+          agenda: agendaTexto(casa.schedule),
+          tarjetas: propias,
+        });
+      }
+    }
+
+    for (const [clave, propias] of porCasa) {
+      if (vistas.has(clave)) continue;
+      const primera = propias[0];
+      if (datosReales) {
+        /* Experiencia publicada cuya casa no vino en la lectura: se muestra
+           igual, con el encabezado de casa tomado de la experiencia. */
+        salir.push({
+          id: clave,
+          nombre: primera.casa,
+          ciudad: primera.ciudad,
+          estadoRegion: primera.estadoRegion,
+          pais: primera.pais,
+          anfitriona: primera.anfitriona,
+          cupoMax: null,
+          tipo: "",
+          etiqueta: primera.etiqueta,
+          esReal: true,
+          verificada: false,
+          bookingUrl: null,
+          agenda: "",
+          tarjetas: propias,
+        });
+      } else {
+        const semilla = casasSemilla.find((s) => s.id === clave);
+        salir.push({
+          id: clave,
+          nombre: primera.casa,
+          ciudad: primera.ciudad,
+          estadoRegion: primera.estadoRegion,
+          pais: primera.pais,
+          anfitriona: primera.anfitriona,
+          cupoMax: semilla?.cupoMax ?? primera.cupoMax,
+          tipo: "",
+          etiqueta: copyEcosistema.casas.semilla,
+          esReal: false,
+          verificada: false,
+          bookingUrl: null,
+          agenda: "",
+          tarjetas: propias,
+        });
+      }
+    }
+    return salir;
+  }, [tarjetas, casas, datosReales, region, tipo]);
 
   async function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -277,117 +397,110 @@ export function CasasYExperiencias({
           </p>
         ) : null}
 
-        {visibles.length === 0 ? (
+        {grupos.length === 0 ? (
           <p className="rh-eco-vacio" role="status">{c.sinResultados}</p>
         ) : (
           <ul className="rh-casas">
-            {visibles.map((casa, i) => (
-              <li key={casa.id} data-rv style={{ ["--d" as string]: `${i * 80}ms` }}>
-                <article className="rh-casa">
+            {grupos.map((grupo, i) => (
+              <li key={grupo.id} data-rv style={{ ["--d" as string]: `${i * 80}ms` }}>
+                <article className="rh-casa" aria-labelledby={`rh-casa-${grupo.id}`}>
                   <div className="rh-casa-cab">
-                    <span className="rh-tag">{casa.etiqueta}</span>
-                    <span className="rh-casa-tipo">{casa.tipo}</span>
+                    <span className="rh-tag">{grupo.etiqueta}</span>
+                    {grupo.tipo ? <span className="rh-casa-tipo">{tipoCasaLabel(grupo.tipo)}</span> : null}
                   </div>
                   <p className="rh-casa-lugar">
-                    {casa.ciudad}, {casa.estadoRegion} · {casa.pais}
+                    {[grupo.ciudad, grupo.estadoRegion].filter(Boolean).join(", ")}
+                    {grupo.pais ? `, ${grupo.pais}` : ""}
                   </p>
-                  <h3 className="rh-serif">{casa.casa}</h3>
-                  {casa.anfitriona ? <p className="rh-casa-anf">Anfitriona: {casa.anfitriona}</p> : null}
-                  <p className="rh-casa-tit">{casa.titulo}</p>
-                  <p className="rh-casa-desc">{casa.descripcion}</p>
-
-                  <dl className="rh-casa-datos">
-                    <div>
-                      <dt>{c.campos.cupo}</dt>
-                      <dd>{casa.cupoMax} personas</dd>
-                    </div>
-                    {casa.cupoRestante != null ? (
-                      <div>
-                        <dt>{c.cupoRestante}</dt>
-                        <dd>{casa.cupoRestante} lugares</dd>
-                      </div>
-                    ) : null}
-                    <div>
-                      <dt>{c.campos.precio}</dt>
-                      <dd className="rh-serif">{precioMXN(casa.precioMXN)}</dd>
-                    </div>
-                    {casa.extraMXN != null ? (
-                      <div>
-                        <dt>{c.campos.extra}</dt>
-                        <dd>{casa.extraEtiqueta} · {precioMXN(casa.extraMXN)}</dd>
-                      </div>
-                    ) : null}
-                    <div>
-                      <dt>{casa.esReal ? c.fechaLocal : c.campos.horario}</dt>
-                      <dd>{casa.horario}</dd>
-                    </div>
-                  </dl>
-
-                  {!casa.esReal ? (
-                    <p className="rh-casa-fecha">
-                      <span aria-hidden="true" />
-                      {c.porConfirmar} · {c.semilla}
+                  <h3 id={`rh-casa-${grupo.id}`} className="rh-serif">{grupo.nombre}</h3>
+                  {grupo.anfitriona ? <p className="rh-casa-anf">Anfitriona: {grupo.anfitriona}</p> : null}
+                  {grupo.esReal ? (
+                    <p className="rh-casa-anf">
+                      {grupo.verificada ? "Verificada · " : ""}
+                      {grupo.cupoMax != null ? `Cupo de la casa: ${grupo.cupoMax}` : "Cupo por confirmar"}
+                      {grupo.agenda ? ` · ${grupo.agenda}` : ""}
                     </p>
                   ) : null}
+                  {grupo.bookingUrl ? (
+                    <a
+                      className="rh-enlace"
+                      href={grupo.bookingUrl}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                    >
+                      Agendar en la casa
+                      <Flecha />
+                    </a>
+                  ) : null}
 
-                  <button
-                    type="button"
-                    className="rh-btn rh-btn-sm rh-btn-oro"
-                    disabled={casa.esReal && casa.cupoRestante === 0}
-                    onClick={() => { setSeleccionada(casa); setEstado("idle"); setMensajeError(""); setConfirmacion(null); }}
-                  >
-                    {casa.esReal && casa.cupoRestante === 0 ? "Cupo completo" : c.cta}
-                    <Flecha />
-                  </button>
+                  {grupo.tarjetas.length === 0 ? (
+                    <p className="rh-casa-fecha">
+                      <span aria-hidden="true" />
+                      Agenda en formación
+                    </p>
+                  ) : (
+                    <ul className="rh-eventos" aria-label={`Experiencias de ${grupo.nombre}`}>
+                      {grupo.tarjetas.map((casa) => (
+                        <li key={casa.id} className="rh-evento">
+                          <p className="rh-casa-tit">
+                            {!casa.titulo.toLocaleLowerCase("es").startsWith(casa.tipo.toLocaleLowerCase("es")) ? (
+                              <span className="rh-casa-tipo">{casa.tipo}</span>
+                            ) : null}
+                            {casa.titulo}
+                          </p>
+                          <p className="rh-casa-desc">{casa.descripcion}</p>
+
+                          <dl className="rh-casa-datos">
+                            <div>
+                              <dt>{c.campos.cupo}</dt>
+                              <dd className="rh-num">{casa.cupoMax} personas</dd>
+                            </div>
+                            {casa.cupoRestante != null ? (
+                              <div>
+                                <dt>{c.cupoRestante}</dt>
+                                <dd className="rh-num">{casa.cupoRestante} lugares</dd>
+                              </div>
+                            ) : null}
+                            <div>
+                              <dt>{c.campos.precio}</dt>
+                              <dd className="rh-num">{precioMXN(casa.precioMXN)}</dd>
+                            </div>
+                            {casa.extraMXN != null ? (
+                              <div>
+                                <dt>{c.campos.extra}</dt>
+                                <dd className="rh-num">{casa.extraEtiqueta} · {precioMXN(casa.extraMXN)}</dd>
+                              </div>
+                            ) : null}
+                            <div>
+                              <dt>{casa.esReal ? c.fechaLocal : c.campos.horario}</dt>
+                              <dd>{casa.horario}</dd>
+                            </div>
+                          </dl>
+
+                          {!casa.esReal ? (
+                            <p className="rh-casa-fecha">
+                              <span aria-hidden="true" />
+                              {c.porConfirmar} · {c.semilla}
+                            </p>
+                          ) : null}
+
+                          <button
+                            type="button"
+                            className="rh-btn rh-btn-sm rh-btn-oro"
+                            disabled={casa.esReal && casa.cupoRestante === 0}
+                            onClick={() => { setSeleccionada(casa); setEstado("idle"); setMensajeError(""); setConfirmacion(null); }}
+                          >
+                            {casa.esReal && casa.cupoRestante === 0 ? "Cupo completo" : c.cta}
+                            <Flecha />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </article>
               </li>
             ))}
           </ul>
-        )}
-
-        {/* PR 4: casas ACTIVE reales con agenda y CTA de contacto/reserva.
-            Con bookingUrl publicado el CTA abre esa agenda; sin él, lleva al
-            formulario de solicitud de la red (#profesionales). */}
-        {datosReales && casas.length > 0 && (
-          <div className="rh-casas-activas">
-            <h3 className="rh-serif rh-sub-t">Casas activas y su agenda</h3>
-            <ul className="rh-pro-list">
-              {casas.map((casaActiva) => {
-                const agenda = agendaTexto(casaActiva.schedule);
-                return (
-                  <li key={casaActiva.id}>
-                    <span className="rh-tag">{casaActiva.esDemo ? copyEcosistema.casas.semilla : copyEcosistema.casas.real}</span>
-                    <b className="rh-serif">{casaActiva.nombre}</b>
-                    <small>
-                      {([casaActiva.ciudad, casaActiva.estadoRegion].filter(Boolean).join(", ") || "Ciudad por confirmar")}
-                      {casaActiva.pais ? `, ${casaActiva.pais}` : ""}
-                      {" · "}
-                      {casaActiva.tipo}
-                      {` · cupo ${casaActiva.capacidad}`}
-                      {casaActiva.verificada ? " · verificada" : ""}
-                      {agenda ? ` · ${agenda}` : ""}
-                    </small>
-                    {casaActiva.bookingUrl ? (
-                      <a
-                        className="rh-enlace"
-                        href={casaActiva.bookingUrl}
-                        target="_blank"
-                        rel="noreferrer noopener"
-                      >
-                        Agendar en la casa
-                        <Flecha />
-                      </a>
-                    ) : (
-                      <a className="rh-enlace" href="#profesionales">
-                        Solicitar a esta casa
-                        <Flecha />
-                      </a>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
         )}
 
         <p className="rh-eco-nota">{datosReales ? c.realNota : c.notaPrecios}</p>

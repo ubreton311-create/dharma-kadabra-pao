@@ -595,7 +595,11 @@ export function RedHolisticaPanel({
           </p>
         ) : seguridad.reportes && seguridad.reportes.length > 0 ? (
           <ul className="grid gap-3">
-            {seguridad.reportes.map((reporte) => (
+            {[...seguridad.reportes].sort((a, b) => {
+              const pa = a.status === "PENDING" ? 0 : 1;
+              const pb = b.status === "PENDING" ? 0 : 1;
+              return pa - pb || (b.createdAt ?? "").localeCompare(a.createdAt ?? "");
+            }).map((reporte) => (
               <li key={reporte.id} className="rounded-[22px] border border-dk-linea bg-white/70 p-4 text-[12px] text-dk-humo">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <h3 className="font-display text-lg text-dk-cafe">{reporte.reason}</h3>

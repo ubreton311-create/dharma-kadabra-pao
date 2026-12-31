@@ -11,6 +11,7 @@
  * Módulo neutro (sin React ni servidor): lo leen Componentes de Servidor,
  * islas cliente y pruebas.
  */
+import { formatMxn, timeZoneLabel } from "../../lib/red-holistica/format";
 import { normalizar, type Intencion, type Region } from "./landing-data";
 
 export type TipoExperiencia = "Cena de conexión" | "Café" | "Círculo" | "Retiro" | "Taller";
@@ -87,7 +88,7 @@ export const copyEcosistema = {
     filtros: { region: "Filtrar por región", tipo: "Filtrar por tipo", todas: "Todas", todos: "Todos" },
     campos: {
       cupo: "Cupo máximo",
-      precio: "Formato principal",
+      precio: "Aportación",
       extra: "Opcional",
       horario: "Horario local de ejemplo",
       intencion: "Intención",
@@ -443,11 +444,13 @@ export const cargasCozy: CargaCozy[] = [
 ];
 
 /** Formatea MXN sin inventar cifras: `null` → «Por confirmar». */
-export function precioMXN(valor: number | null): string {
-  return valor == null
-    ? "Por confirmar"
-    : `$${valor.toLocaleString("es-MX")} MXN`;
+/** Precio en pesos, legible para personas (`$750 MXN`); `null` → «Por confirmar». */
+export function precioMXN(valor: number | null | undefined): string {
+  return formatMxn(valor ?? null);
 }
+
+/** Zona IANA → etiqueta humana; nunca se imprime el identificador crudo. */
+export { timeZoneLabel };
 
 /** Busca en prácticas, necesidades, alias y ciudad sin acentos. */
 export function coincideTexto(valores: string[], consulta: string): boolean {

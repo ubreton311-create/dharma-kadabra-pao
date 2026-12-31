@@ -8,7 +8,8 @@
  * Reglas de esta pieza:
  * - **Nunca cifras inventadas.** `espera` y `circulos` son opcionales: si no
  *   hay lectura real de base de datos, la ciudad se muestra «En formación»
- *   con «—» en sus dos métricas, y el copy explica de qué depende activarla.
+ *   con «Por confirmar» / «En formación» en sus métricas, y el copy explica
+ *   de qué depende activarla.
  * - **Cualquier ciudad cuenta.** `ciudadesBase` son las ciudades sembradas por
  *   olas, pero una persona puede escribir la suya: se guarda como
  *   `CiudadElegida` (ciudad + estado/región + país + zona horaria) y aparece
@@ -237,14 +238,15 @@ export const copy = {
     ceja: "Expansión · América → Mundo",
     h2: "De América al mundo",
     sub: "Cuatro olas, una sola ruta dorada. Busca tu ciudad sin acentos o suma la tuya: cualquier ciudad cuenta.",
-    guia: "Sigue bajando",
     cierre: ["Empezamos en América.", "Vamos al mundo."],
     mundoT: "Mundo",
     mundoD: "Cuando América florezca, abrimos nuevas ciudades a donde haya personas que quieran conectar con presencia.",
     etiquetas: { espera: "en lista de espera", circulos: "círculos activos" },
     nota: "Abrimos por ciudad y por orden de registro: una ciudad se activa al llegar al umbral de personas en lista o cuando hay una anfitriona local. Las cifras se publican solo cuando hay datos reales.",
-    /** Se muestra solo cuando el mapa es un carrusel (móvil o reduced-motion). */
+    /** Nota de apoyo bajo el carrusel (visible en todos los anchos). */
     ayuda: "Desliza para recorrer las ciudades",
+    mundoEtiqueta: "Todas las olas",
+    sumarme: "Sumarme en {ciudad}",
     filtros: { etiqueta: "Filtrar por ola o región", todas: "Todas" },
     buscar: {
       etiqueta: "Buscar ciudad",
@@ -262,7 +264,6 @@ export const copy = {
     ],
     enFormacion: "En formación",
     enFormacionConteo: "En formación · {n} interesadas",
-    seDeLasPrimeras: "Sé de las primeras en {ciudad}",
     estadoNota: "Se activa con el umbral de personas en lista o con una anfitriona local.",
     anfitriona: "Con anfitriona local",
     sinResultados: {
@@ -548,20 +549,21 @@ export const rutaHero: {
   x: number;
   y: number;
   ola: 1 | 2 | 3 | 4 | 5;
-  lado?: "izq";
+  /** Lado de la etiqueta: `izq` a la izquierda, `arr` arriba; por defecto, a la derecha. */
+  lado?: "izq" | "arr";
   int: Intencion[];
 }[] = [
-  { id: "rosarito", nombre: "Rosarito", x: 5, y: 48, ola: 1, int: ["amor", "tribu", "sanacion"] },
-  { id: "tijuana", nombre: "Tijuana", x: 12, y: 61, ola: 1, int: ["amor", "tribu", "proposito"] },
-  { id: "cdmx", nombre: "CDMX", x: 24, y: 74, ola: 1, int: ["tribu", "proposito"] },
-  { id: "merida", nombre: "Mérida", x: 33, y: 84, ola: 1, int: ["amor", "sanacion"] },
-  { id: "bogota", nombre: "Bogotá", x: 38, y: 64, ola: 2, int: ["amor", "sanacion"] },
-  { id: "lima", nombre: "Lima", x: 47, y: 77, ola: 2, int: ["sanacion", "proposito"] },
-  { id: "santiago", nombre: "Santiago", x: 56, y: 89, ola: 2, int: ["tribu", "amor"] },
-  { id: "vina-del-mar", nombre: "Viña del Mar", x: 65, y: 76, ola: 2, lado: "izq", int: ["tribu", "sanacion"] },
-  { id: "miami", nombre: "Miami", x: 66, y: 51, ola: 3, int: ["proposito", "tribu"] },
-  { id: "madrid", nombre: "Madrid", x: 82, y: 30, ola: 4, lado: "izq", int: ["amor", "proposito", "sanacion"] },
-  { id: "mundo", nombre: "Mundo", x: 94, y: 12, ola: 5, lado: "izq", int: ["amor", "tribu", "proposito", "sanacion"] },
+  { id: "rosarito", nombre: "Rosarito", x: 9, y: 34, ola: 1, lado: "arr", int: ["amor", "tribu", "sanacion"] },
+  { id: "tijuana", nombre: "Tijuana", x: 13, y: 48, ola: 1, int: ["amor", "tribu", "proposito"] },
+  { id: "cdmx", nombre: "CDMX", x: 21, y: 63, ola: 1, lado: "izq", int: ["tribu", "proposito"] },
+  { id: "merida", nombre: "Mérida", x: 34, y: 57, ola: 1, lado: "arr", int: ["amor", "sanacion"] },
+  { id: "bogota", nombre: "Bogotá", x: 39, y: 73, ola: 2, lado: "izq", int: ["amor", "sanacion"] },
+  { id: "lima", nombre: "Lima", x: 42, y: 87, ola: 2, lado: "izq", int: ["sanacion", "proposito"] },
+  { id: "santiago", nombre: "Santiago", x: 55, y: 92, ola: 2, int: ["tribu", "amor"] },
+  { id: "vina-del-mar", nombre: "Viña del Mar", x: 62, y: 76, ola: 2, int: ["tribu", "sanacion"] },
+  { id: "miami", nombre: "Miami", x: 57, y: 48, ola: 3, int: ["proposito", "tribu"] },
+  { id: "madrid", nombre: "Madrid", x: 74, y: 28, ola: 4, lado: "izq", int: ["amor", "proposito", "sanacion"] },
+  { id: "mundo", nombre: "Mundo", x: 89, y: 11, ola: 5, lado: "izq", int: ["amor", "tribu", "proposito", "sanacion"] },
 ];
 
 /** Perfiles de EJEMPLO (ficticios, monograma, sin fotos). `compat`: 3 muy alta · 2 alta · 1 en camino. */

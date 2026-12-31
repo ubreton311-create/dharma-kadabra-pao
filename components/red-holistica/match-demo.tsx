@@ -60,7 +60,7 @@ function etiquetaCiudad(perfil: PerfilMatch, conteos?: Record<string, number>): 
     return copy.mapa.enFormacionConteo.replace("{n}", total.toLocaleString("es-MX"));
   }
   if (c?.anfitriona) return copy.mapa.anfitriona;
-  return copy.mapa.seDeLasPrimeras.replace("{ciudad}", perfil.city || "tu ciudad");
+  return copy.mapa.enFormacion;
 }
 
 /** Compatibilidad ilustrativa SOLO en semillas; nunca se presenta como cálculo real. */
@@ -779,7 +779,7 @@ export function MatchDemo({ conteos, mazoInicial }: { conteos?: Record<string, n
                   <small>
                     {total && total > 0
                       ? copy.mapa.enFormacionConteo.replace("{n}", total.toLocaleString("es-MX"))
-                      : copy.mapa.seDeLasPrimeras.replace("{ciudad}", nombre)}
+                      : copy.mapa.enFormacion}
                   </small>
                 </li>
               );

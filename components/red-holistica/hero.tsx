@@ -188,24 +188,28 @@ export function Hero() {
 
           <p className="rh-lienzo-nota">{h.constelacionNota}</p>
 
-          <article className="rh-mini rh-mini-int">
-            <span className="rh-mini-ceja">Ahora buscas</span>
-            <span className="rh-mini-fila">
-              <GlifoIntencion intencion={intencion} size={20} />
-              <b className="rh-serif">{activa.t}</b>
-            </span>
-            <small>{activa.d}</small>
-          </article>
+          {/* Contexto de la intención y de tu ciudad, en rejilla bajo el mapa:
+              nunca flota sobre la ruta (auditoría 1b). */}
+          <div className="rh-mini-pares">
+            <article className="rh-mini rh-mini-int">
+              <span className="rh-mini-ceja">Ahora buscas</span>
+              <span className="rh-mini-fila">
+                <GlifoIntencion intencion={intencion} size={20} />
+                <b className="rh-serif">{activa.t}</b>
+              </span>
+              <small>{activa.d}</small>
+            </article>
 
-          <article className="rh-mini rh-mini-ciudad">
-            <span className="rh-mini-ceja">{copy.mapa.tuCiudad.etiqueta}</span>
-            <b className="rh-serif">{ciudad?.nombre ?? "Tu ciudad"}</b>
-            <small>
-              {ciudad
-                ? [ubicacionCorta(ciudad), b.enFormacion].filter(Boolean).join(" · ")
-                : b.placeholder}
-            </small>
-          </article>
+            <article className="rh-mini rh-mini-ciudad">
+              <span className="rh-mini-ceja">{copy.mapa.tuCiudad.etiqueta}</span>
+              <b className="rh-serif">{ciudad?.nombre ?? "Tu ciudad"}</b>
+              <small>
+                {ciudad
+                  ? [ubicacionCorta(ciudad), b.enFormacion].filter(Boolean).join(" · ")
+                  : b.placeholder}
+              </small>
+            </article>
+          </div>
         </div>
 
         {/* ------------------- buscador + selector de intención ------------------ */}
