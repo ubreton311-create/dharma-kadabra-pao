@@ -138,6 +138,8 @@ model Customer {
   matchReportsAgainst           MatchReport[]          @relation("MatchReportReported")
   holisticNotificationsReceived HolisticNotification[] @relation("HolisticNotificationRecipient")
   holisticNotificationsActed    HolisticNotification[] @relation("HolisticNotificationActor")
+  // PR 6 · Salas de comunidad: mensajes escritos por la clienta en salas.
+  roomMessagesSent              RoomMessage[]          @relation("RoomMessageSender")
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 }
@@ -785,6 +787,8 @@ model Circle {
   participants    CircleParticipant[]
   sessions        CircleSession[]
   prompts         CirclePrompt[]
+  // PR 6 · Sala del círculo (cuando existe).
+  rooms           CommunityRoom[]
 
   @@index([status, isPublic])
 }
@@ -1132,6 +1136,8 @@ model CityHub {
 
   houses      HolisticHouse[]
   experiences HolisticExperience[]
+  // PR 6 · Salas de ciudad de este nodo.
+  rooms       CommunityRoom[]
 
   @@index([status, region])
   @@index([city, country])
@@ -1166,6 +1172,8 @@ model HolisticHouse {
   updatedAt    DateTime            @updatedAt
 
   experiences  HolisticExperience[]
+  // PR 6 · Salas de esta casa.
+  rooms        CommunityRoom[]
 
   @@index([status, isDemo])
   @@index([cityHubId])
@@ -1351,6 +1359,8 @@ enum HolisticNotificationKind {
   RESERVATION_CANCELLED
   HOUSE_APPLICATION_APPROVED
   HOUSE_APPLICATION_REJECTED
+  // PR 6 · Follow-up proactivo y respetuoso de Cozy (reserva, círculo, lección).
+  COZY_FOLLOWUP
 }
 
 /// Conversación entre dos clientas con Match MUTUAL. `matchKey` es la clave
@@ -1430,4 +1440,84 @@ model HolisticNotification {
 
   @@index([customerId, readAt, createdAt])
   @@index([customerId, emailedAt])
+}
+
+
+// ==========================================================================
+// PR 6 · Salas de comunidad + Cozy proactivo (BLOQUE 100% ADITIVO)
+// --------------------------------------------------------------------------
+// Salas de chat por ciudad, casa, círculo o tema dentro de la comunidad
+// privada. El filtro previo reutiliza `reviewContent` (PII/amenazas →
+// `HIDDEN` sin notificar a nadie; señales blandas → `PENDING`, visible solo
+// para su autora, igual que `MatchMessage`). Las salas NO crean
+// `HolisticNotification` por mensaje. La visibilidad respeta membresía/beta
+// (puerta `COMMUNITY_ACCESS`) y, en salas privadas, la participación en el
+// círculo o la ciudad del perfil holístico.
+// El follow-up de Cozy vive en `HolisticNotification` con el valor nuevo
+// `COZY_FOLLOWUP` del enum de arriba (sin tocar ningún modelo anterior).
+// Tras fusionar ejecutar: npx prisma generate && npx prisma db push
+// ==========================================================================
+
+enum CommunityRoomKind {
+  CIUDAD
+  CASA
+  CIRCULO
+  TEMA
+}
+
+enum CommunityRoomStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+/// Chat de sala: `PUBLISHED` visible · `PENDING` solo para su autora ·
+/// `HIDDEN` oculto para todas (PII/amenaza detectados por el filtro previo).
+enum RoomMessageStatus {
+  PUBLISHED
+  PENDING
+  HIDDEN
+}
+
+/// Sala de comunidad. `cityHubId`/`houseId`/`circleId` son opcionales según
+/// `kind`: CIUDAD→CityHub, CASA→HolisticHouse, CIRCULO→Circle, TEMA→ninguno.
+model CommunityRoom {
+  id        String              @id @default(cuid())
+  slug      String              @unique
+  name      String
+  kind      CommunityRoomKind   @default(TEMA)
+  cityHubId String?
+  cityHub   CityHub?            @relation(fields: [cityHubId], references: [id], onDelete: SetNull)
+  houseId   String?
+  house     HolisticHouse?      @relation(fields: [houseId], references: [id], onDelete: SetNull)
+  circleId  String?
+  circle    Circle?             @relation(fields: [circleId], references: [id], onDelete: SetNull)
+  isPrivate Boolean             @default(false)
+  status    CommunityRoomStatus @default(ACTIVE)
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+  messages  RoomMessage[]
+
+  @@index([kind, status])
+  @@index([cityHubId])
+  @@index([houseId])
+  @@index([circleId])
+}
+
+/// Mensaje de una sala. `moderationReason`/`moderationSignals` conservan el
+/// veredicto del filtro previo para su autora y para la moderación; el DTO
+/// público nunca expone el motivo a terceras personas.
+model RoomMessage {
+  id                 String            @id @default(cuid())
+  roomId             String
+  room               CommunityRoom     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  senderCustomerId   String
+  sender             Customer          @relation("RoomMessageSender", fields: [senderCustomerId], references: [id], onDelete: Cascade)
+  body               String
+  status             RoomMessageStatus @default(PUBLISHED)
+  moderationReason   String?
+  moderationSignals  String[]          @default([])
+  createdAt          DateTime          @default(now())
+
+  @@index([roomId, createdAt])
+  @@index([senderCustomerId, createdAt])
 }

@@ -14,7 +14,7 @@
  */
 import { useState, type FormEvent } from "react";
 import type { ProfesionalPublico } from "../../lib/holistica/directorio";
-import { etiquetaKind } from "../../lib/holistica/agenda";
+import { agendaTexto, etiquetaKind } from "../../lib/holistica/agenda";
 import { casasSemilla, copyEcosistema, profesionalesSemilla } from "./ecosistema-data";
 import { zonas } from "./landing-data";
 import { useSeleccion } from "./seleccion";
@@ -88,19 +88,46 @@ export function UnirseComoCasa({
           {/* PR 4: con perfiles APPROVED reales la lista muestra la red viva;
               las semillas «Ejemplo / Semilla» solo quedan sin datos. */}
           {datosReales && profesionales.length > 0 ? (
+            /* PR 6 · perfiles APPROVED reales: nombre, ciudad/país, enfoque y
+               prácticas, descripción, agenda si existe y CTA. Nada se inventa:
+               lo que no está publicado se dice «por confirmar». El sello es
+               «Perfil aprobado» (la solicitud pasó revisión); el distintivo
+               «Verificada» se reserva a casas con `isVerified`. */
             <ul className="rh-pro-list">
-              {profesionales.slice(0, 4).map((pro) => (
-                <li key={pro.id}>
-                  <span className="rh-tag rh-tag-claro">Verificada</span>
-                  <b className="rh-serif">{pro.name}</b>
-                  <small>
-                    {[pro.city, pro.country].filter(Boolean).join(", ") || "Ciudad por confirmar"}
-                    {" · "}
-                    {etiquetaKind(pro.kind)}
-                    {pro.focus ? ` · ${pro.focus}` : ""}
-                  </small>
-                </li>
-              ))}
+              {profesionales.slice(0, 8).map((pro) => {
+                const agenda = agendaTexto(pro.schedule);
+                return (
+                  <li key={pro.id}>
+                    <span className="rh-tag rh-tag-claro">Perfil aprobado</span>
+                    <b className="rh-serif">{pro.name}</b>
+                    <small>
+                      {[pro.city, pro.stateRegion, pro.country].filter(Boolean).join(", ") || "Ciudad por confirmar"}
+                      {" · "}
+                      {etiquetaKind(pro.kind)}
+                      {pro.focus ? ` · ${pro.focus}` : ""}
+                    </small>
+                    {pro.practices.length > 0 ? (
+                      <small>{pro.practices.slice(0, 4).join(" · ")}</small>
+                    ) : null}
+                    {pro.description ? <small>{pro.description}</small> : null}
+                    {agenda ? <small>Agenda: {agenda}</small> : null}
+                    {pro.bookingUrl ? (
+                      <a
+                        className="rh-enlace"
+                        href={pro.bookingUrl}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                      >
+                        Agendar cita
+                      </a>
+                    ) : (
+                      <a className="rh-enlace" href="#profesionales">
+                        Solicitar acompañamiento
+                      </a>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           ) : (
             <ul className="rh-pro-list">

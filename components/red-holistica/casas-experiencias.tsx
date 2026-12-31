@@ -147,6 +147,9 @@ type GrupoCasa = {
   verificada: boolean;
   bookingUrl: string | null;
   agenda: string;
+  descripcion: string;
+  practicas: string[];
+  necesidades: string[];
   tarjetas: Tarjeta[];
 };
 
@@ -232,6 +235,9 @@ export function CasasYExperiencias({
           verificada: casa.verificada,
           bookingUrl: casa.bookingUrl?.trim() ? casa.bookingUrl : null,
           agenda: agendaTexto(casa.schedule),
+          descripcion: casa.descripcion,
+          practicas: casa.practicas,
+          necesidades: casa.necesidades,
           tarjetas: propias,
         });
       }
@@ -257,6 +263,9 @@ export function CasasYExperiencias({
           verificada: false,
           bookingUrl: null,
           agenda: "",
+          descripcion: primera.descripcion,
+          practicas: [],
+          necesidades: [],
           tarjetas: propias,
         });
       } else {
@@ -275,6 +284,9 @@ export function CasasYExperiencias({
           verificada: false,
           bookingUrl: null,
           agenda: "",
+          descripcion: primera.descripcion,
+          practicas: [],
+          necesidades: [],
           tarjetas: propias,
         });
       }
@@ -407,6 +419,7 @@ export function CasasYExperiencias({
                   <div className="rh-casa-cab">
                     <span className="rh-tag">{grupo.etiqueta}</span>
                     {grupo.tipo ? <span className="rh-casa-tipo">{tipoCasaLabel(grupo.tipo)}</span> : null}
+                    {grupo.esReal && grupo.verificada ? <span className="rh-tag">Verificada</span> : null}
                   </div>
                   <p className="rh-casa-lugar">
                     {[grupo.ciudad, grupo.estadoRegion].filter(Boolean).join(", ")}
@@ -414,12 +427,21 @@ export function CasasYExperiencias({
                   </p>
                   <h3 id={`rh-casa-${grupo.id}`} className="rh-serif">{grupo.nombre}</h3>
                   {grupo.anfitriona ? <p className="rh-casa-anf">Anfitriona: {grupo.anfitriona}</p> : null}
+                  {grupo.esReal && grupo.descripcion ? (
+                    <p className="rh-casa-desc">{grupo.descripcion}</p>
+                  ) : null}
                   {grupo.esReal ? (
                     <p className="rh-casa-anf">
-                      {grupo.verificada ? "Verificada · " : ""}
                       {grupo.cupoMax != null ? `Cupo de la casa: ${grupo.cupoMax}` : "Cupo por confirmar"}
                       {grupo.agenda ? ` · ${grupo.agenda}` : ""}
                     </p>
+                  ) : null}
+                  {grupo.esReal && (grupo.practicas.length > 0 || grupo.necesidades.length > 0) ? (
+                    <div className="rh-const-etiquetas" aria-label="Prácticas y necesidades">
+                      {[...grupo.practicas, ...grupo.necesidades].slice(0, 6).map((et) => (
+                        <span key={et}>{et}</span>
+                      ))}
+                    </div>
                   ) : null}
                   {grupo.bookingUrl ? (
                     <a
@@ -429,6 +451,11 @@ export function CasasYExperiencias({
                       rel="noreferrer noopener"
                     >
                       Agendar en la casa
+                      <Flecha />
+                    </a>
+                  ) : grupo.esReal ? (
+                    <a className="rh-enlace" href="#profesionales">
+                      Contactar / solicitar lugar
                       <Flecha />
                     </a>
                   ) : null}

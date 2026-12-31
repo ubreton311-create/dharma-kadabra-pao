@@ -7,7 +7,9 @@
  * honesta de lista de espera: Cozy nunca inventa un círculo, una casa ni un
  * precio. DeepSeek sigue siendo el proveedor y la memoria sigue opt-in.
  */
+import { cargasCozy } from "../../components/red-holistica/ecosistema-data";
 import { normalizar } from "../../components/red-holistica/landing-data";
+import { etiquetaKind } from "./agenda";
 
 /** Palabras clave de cada carga para buscar en prácticas/necesidades reales. */
 export const PALABRAS_CARGA: Record<string, string[]> = {
@@ -17,7 +19,47 @@ export const PALABRAS_CARGA: Record<string, string[]> = {
   soledad: ["soledad", "tribu", "cena", "café", "conexión", "círculo"],
   burnout: ["burnout", "pausa", "retiro", "cuerpo", "propósito", "descanso"],
   cambios: ["cambio", "transición", "ciclo", "coaching", "propósito", "café"],
+  // PR 6 · cargas ampliadas (la Constelación las cubre desde el catálogo).
+  menopausia: ["menopausia", "climaterio", "bochorno", "calor", "hormonas", "ciclo"],
+  estres: ["estrés", "tensión", "presion", "presión", "pausa", "calma"],
+  proposito: ["propósito", "sentido", "rumbo", "proyecto", "trabajo", "crear"],
 };
+
+/**
+ * Respuesta cálida de Cozy para una carga elegida con chip (PR 6). Reutiliza
+ * el texto editorial de las seis cargas del hub y añade las nuevas sin
+ * diagnosticar: nombra lo que se siente y abre un siguiente paso posible.
+ */
+const RESPUESTAS_CARGA_EXTRA: Record<string, string> = {
+  menopausia:
+    "Gracias por nombrarlo. Esta etapa pidió mucho del cuerpo y a veces nadie lo dice en voz alta. No tienes que atravesarla a solas: hay espacios pequeños para hablar de cuerpo, ciclo y descanso sin vergüenza.",
+  estres:
+    "Se nota el peso cuando todo pide respuesta a la vez. Bajar un cambio no es rendirse: una pausa breve, guiada y acompañada, puede devolverte un poco de suelo mientras ordenas lo demás.",
+  proposito:
+    "Sentir que falta un rumbo cansa más que trabajar. Podemos empezar por algo pequeño y concreto: una conversación, una lección breve o un café con quien ya está creando lo suyo.",
+};
+
+export function respuestaCalidaPorCarga(carga: string): string {
+  const editorial = cargasCozy.find((x) => x.id === carga);
+  if (editorial) return editorial.respuesta;
+  if (RESPUESTAS_CARGA_EXTRA[carga]) return RESPUESTAS_CARGA_EXTRA[carga];
+  return "Gracias por contármelo. No tienes que sostenerlo todo a solas: podemos ordenar juntas un siguiente paso pequeño y real, sin prisa y sin diagnósticos.";
+}
+
+/** Etiqueta legible de una carga (chip) para la UI de miembro. */
+export const ETIQUETAS_CARGA: Record<string, string> = {
+  sueno: "No puedo dormir…",
+  duelo: "Perdí a alguien…",
+  ansiedad: "Ansiedad…",
+  soledad: "Soledad…",
+  burnout: "Estoy agotada…",
+  cambios: "Mi vida está cambiando…",
+  menopausia: "Menopausia…",
+  estres: "Estrés…",
+  proposito: "Busco mi propósito…",
+};
+
+export const CARGAS_COZY_IDS: readonly string[] = Object.keys(ETIQUETAS_CARGA);
 
 /** Detecta la carga más cercana al texto, sin diagnóstico ni inferencia clínica. */
 export function cargaDesdeTexto(textoEntrada: string): string {
@@ -34,7 +76,14 @@ export function cargaDesdeTexto(textoEntrada: string): string {
   return mejor;
 }
 
-export type TipoSugerencia = "experiencia" | "casa" | "circulo" | "nodo" | "espera";
+export type TipoSugerencia =
+  | "experiencia"
+  | "casa"
+  | "circulo"
+  | "nodo"
+  | "curso"
+  | "profesional"
+  | "espera";
 
 export type SugerenciaReal = {
   tipo: TipoSugerencia;
@@ -53,6 +102,9 @@ export interface SugerenciasDb {
   holisticHouse?: { findMany(args?: Record<string, unknown>): Promise<Fila[]> };
   circle?: { findMany(args?: Record<string, unknown>): Promise<Fila[]> };
   cityHub?: { findMany(args?: Record<string, unknown>): Promise<Fila[]> };
+  // PR 6 · cursos de Academia y profesionales aprobados también recomiendan.
+  course?: { findMany(args?: Record<string, unknown>): Promise<Fila[]> };
+  houseProfessionalApplication?: { findMany(args?: Record<string, unknown>): Promise<Fila[]> };
 }
 
 const texto = (valor: unknown): string => (typeof valor === "string" ? valor : valor == null ? "" : String(valor));
@@ -66,7 +118,8 @@ const nombreCasa = (valor: unknown): string => {
 function relevancia(fila: Fila, claves: readonly string[], carga: string): number {
   const campos = [
     texto(fila.title), texto(fila.name), texto(fila.description), texto(fila.theme),
-    texto(fila.kind), texto(fila.includes), ...lista(fila.practices), ...lista(fila.needs),
+    texto(fila.kind), texto(fila.includes), texto(fila.category), texto(fila.level),
+    texto(fila.focus), ...lista(fila.practices), ...lista(fila.needs),
   ].map((x) => normalizar(x));
   const unido = campos.join(" ");
   let puntos = claves.reduce((n, clave) => n + (unido.includes(clave) ? 1 : 0), 0);
@@ -98,11 +151,17 @@ export async function buscarSugerenciasReales(
   const enCiudad = (fila: Fila) => !ciudadNorm || norm(fila.city) === ciudadNorm;
   const sugerencias: Array<SugerenciaReal & { puntos: number }> = [];
 
-  const [experiencias, casas, circulos, nodos] = await Promise.all([
+  const [experiencias, casas, circulos, nodos, cursos, profesionales] = await Promise.all([
     seguro(() => db?.holisticExperience?.findMany({ where: { status: "PUBLISHED" }, take: 200 }) ?? Promise.resolve([]), "experiencias"),
     seguro(() => db?.holisticHouse?.findMany({ where: { status: "ACTIVE" }, take: 200 }) ?? Promise.resolve([]), "casas"),
     seguro(() => db?.circle?.findMany({ where: { isPublic: true }, take: 200 }) ?? Promise.resolve([]), "círculos"),
     seguro(() => db?.cityHub?.findMany({ take: 200 }) ?? Promise.resolve([]), "nodos"),
+    // PR 6 · cursos publicados (sin ciudad: la Academia es de la red completa).
+    seguro(() => db?.course?.findMany({ where: { status: "PUBLISHED" }, take: 100 }) ?? Promise.resolve([]), "cursos"),
+    seguro(
+      () => db?.houseProfessionalApplication?.findMany({ where: { status: "APPROVED" }, take: 100 }) ?? Promise.resolve([]),
+      "profesionales",
+    ),
   ]);
 
   for (const fila of experiencias.filter(enCiudad)) {
@@ -140,6 +199,29 @@ export async function buscarSugerenciasReales(
       puntos: relevancia(fila, claves, carga),
     });
   }
+  for (const fila of cursos) {
+    sugerencias.push({
+      tipo: "curso",
+      titulo: texto(fila.title),
+      detalle: `Curso publicado · ${texto(fila.category) || "Academia"} · Nivel ${texto(fila.level) || "Inicial"}${Boolean(fila.isFree) ? " · gratuito" : ""}`,
+      destino: "/mi-cuenta/academia",
+      ciudad: "",
+      esDemo: false,
+      puntos: relevancia(fila, claves, carga),
+    });
+  }
+  for (const fila of profesionales.filter(enCiudad)) {
+    const practicas = lista(fila.practices).slice(0, 3).join(" · ");
+    sugerencias.push({
+      tipo: "profesional",
+      titulo: texto(fila.name),
+      detalle: `Perfil aprobado · ${etiquetaKind(texto(fila.kind))}${texto(fila.focus) ? ` · ${texto(fila.focus)}` : ""}${practicas ? ` · ${practicas}` : " · enfoque por confirmar"}`,
+      destino: texto(fila.bookingUrl) || "#profesionales",
+      ciudad: texto(fila.city),
+      esDemo: false,
+      puntos: relevancia(fila, claves, carga),
+    });
+  }
   for (const fila of nodos.filter((n) => !ciudadNorm || norm(n.city) === ciudadNorm)) {
     sugerencias.push({
       tipo: "nodo",
@@ -160,7 +242,15 @@ export async function buscarSugerenciasReales(
   /* Solo una propuesta REAL (no semilla y no un CityHub en formación) cuenta
      como coincidencia: si no la hay, Cozy lo dice y ofrece la lista de espera.
      Los ejemplos se entregan aparte, nunca como recomendación. */
-  const propuestas = ordenadas.filter((s) => !s.esDemo && (s.tipo === "experiencia" || s.tipo === "casa" || s.tipo === "circulo"));
+  const propuestas = ordenadas.filter(
+    (s) =>
+      !s.esDemo &&
+      (s.tipo === "experiencia" ||
+        s.tipo === "casa" ||
+        s.tipo === "circulo" ||
+        s.tipo === "curso" ||
+        s.tipo === "profesional"),
+  );
   const ejemplos = ordenadas.filter((s) => !propuestas.includes(s));
   if (propuestas.length === 0) {
     return { sugerencias: [sugerenciaHonesta(ciudad)], ejemplos, sinDatos: true, ciudad };
@@ -174,7 +264,7 @@ export function sugerenciaHonesta(ciudad = ""): SugerenciaReal {
   return {
     tipo: "espera",
     titulo: `Todavía no hay una propuesta publicada${lugar}`,
-    detalle: "No encontramos círculos, casas ni experiencias reales para esta carga. Puedes dejar tu interés y te avisaremos cuando abra.",
+    detalle: "No encontramos círculos, casas, experiencias, cursos ni profesionales reales para esta carga. Puedes dejar tu interés y te avisaremos cuando abra.",
     destino: "#lista",
     ciudad,
     esDemo: false,
@@ -191,14 +281,14 @@ export function bloqueContextoCozy(sugerencias: readonly SugerenciaReal[], ciuda
     return [
       "",
       "## Red presencial disponible (datos reales)",
-      `No hay círculos, casas ni experiencias publicadas${lugar} en este momento.`,
+      `No hay círculos, casas, experiencias, cursos ni profesionales publicados${lugar} en este momento.`,
       "Dilo con honestidad, sin inventar nombres, fechas, precios ni cupos, y ofrece la lista de espera de la red como siguiente paso.",
     ].join("\n");
   }
   return [
     "",
     "## Red presencial disponible (datos reales)",
-    `Solo puedes recomendar lo que aparece aquí${lugar}. No inventes otros círculos, casas, experiencias, precios ni fechas:`,
+    `Solo puedes recomendar lo que aparece aquí${lugar}. No inventes otros círculos, casas, experiencias, cursos, profesionales, precios ni fechas:`,
     ...sugerencias.map((s) => `- [${s.tipo}] ${s.titulo}: ${s.detalle}${s.esDemo ? " (Ejemplo / Semilla: dilo con claridad)" : ""}`),
     "Si la persona pregunta por algo que no está en esta lista, dilo con honestidad y ofrece la lista de espera. Nunca presentes un ejemplo como dato confirmado.",
   ].join("\n");

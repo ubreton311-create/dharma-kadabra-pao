@@ -28,6 +28,11 @@ import { getCustomerSession } from "@/lib/customer-auth";
 import { FEATURES } from "@/lib/features";
 import { leerMazoMatch } from "@/lib/holistica/match-servidor";
 import { leerNoLeidasMiembro } from "@/lib/member/unread";
+import {
+  mostrarGuiaOnboarding,
+  pasosOnboarding,
+  type EstadoOnboarding,
+} from "@/lib/member/onboarding";
 import { nextCircleSession, formatSessionLabel, formatCircleDay } from "@/lib/member/circles";
 import { parseReadingPaymentOption } from "@/lib/data/services";
 import { paymentsReady } from "@/lib/payments";
@@ -119,14 +124,21 @@ export default async function MiCuentaPage({
   }
 
   const now = new Date();
-  const [appointments, membershipUntil, unread, mazo] = await Promise.all([
+  const [appointments, membershipUntil, unread, mazo, onboarding] = await Promise.all([
     loadAppointments(session.id, session.email),
     loadMembershipEnd(session.id),
     loadUnread(session.id),
     FEATURES.FEATURE_DK_HOLISTIC_LANDING
       ? leerMazoMatch({ customerId: session.id }).catch(() => null)
       : Promise.resolve(null),
+    loadOnboarding(session.id),
   ]);
+  // PR 6 · guía de primeros pasos con estado real del servidor (sin inventar
+  // exploraciones): perfil holístico del mazo + perfil de miembro guardado.
+  const estadoOnboarding: EstadoOnboarding = {
+    perfilHolistico: Boolean(mazo?.perfilPropio),
+    perfilMiembroCompleto: onboarding,
+  };
 
   const upcoming = nextCircleSession(now);
   const membershipActive = Boolean(membershipUntil && Date.parse(membershipUntil) > now.getTime());
@@ -167,6 +179,46 @@ export default async function MiCuentaPage({
               ) : null}
             </div>
           </header>
+
+          {mostrarGuiaOnboarding(estadoOnboarding) ? (
+            <section
+              aria-labelledby="onboarding-titulo"
+              className="mb-8 rounded-[26px] border border-dk-linea bg-white/70 px-5 py-5 sm:px-7"
+            >
+              <p className="text-[10px] font-semibold uppercase tracking-[.24em] text-dk-oro-tinta">
+                Primeros pasos
+              </p>
+              <h2 id="onboarding-titulo" className="mt-2 font-display text-2xl text-dk-cafe">
+                Tu recorrido, paso a paso
+              </h2>
+              <p className="mt-2 max-w-[62ch] text-[13px] leading-6 text-dk-humo">
+                {FEATURES.FEATURE_DK_OPEN_BETA
+                  ? "La beta abierta está activa: con tu sesión puedes probar todo sin membresía de pago. Empieza por donde te llame; nada de esto es obligatorio."
+                  : "Completa tu perfil y explora tu espacio a tu ritmo. La comunidad y la Academia se abren con la membresía o con un acceso manual."}
+              </p>
+              <ol className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+                {pasosOnboarding(estadoOnboarding).map((paso, i) => (
+                  <li
+                    key={paso.id}
+                    className="flex flex-col rounded-[18px] border border-dk-linea/70 bg-dk-crema/60 px-4 py-4"
+                  >
+                    <p className="text-[10px] font-semibold uppercase tracking-[.16em] text-dk-oro-tinta">
+                      Paso {i + 1}
+                      {paso.completado ? " · Listo" : ""}
+                    </p>
+                    <h3 className="mt-1 text-[14px] font-semibold leading-snug text-dk-cafe">{paso.titulo}</h3>
+                    <p className="mt-1 flex-1 text-[12px] leading-5 text-dk-humo">{paso.descripcion}</p>
+                    <Link
+                      href={paso.href}
+                      className="mt-3 inline-block text-[12px] font-semibold text-dk-oro-tinta underline underline-offset-4 hover:no-underline"
+                    >
+                      {paso.cta} →
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
 
           <section aria-label="Resumen de tu espacio" className="grid gap-2.5 sm:grid-cols-2 sm:gap-3 xl:grid-cols-3">
             <MemberCard
@@ -457,6 +509,19 @@ async function loadMembershipEnd(customerId: string): Promise<string | null> {
     return active?.endsAt?.toISOString() ?? null;
   } catch {
     return null;
+  }
+}
+
+/** ¿La clienta ya guardó su perfil de miembro alguna vez? (onboarding PR 6). */
+async function loadOnboarding(customerId: string): Promise<boolean> {
+  try {
+    const perfil = await prisma.memberProfile.findUnique({
+      where: { customerId },
+      select: { onboardingCompletedAt: true },
+    });
+    return Boolean(perfil?.onboardingCompletedAt);
+  } catch {
+    return false;
   }
 }
 

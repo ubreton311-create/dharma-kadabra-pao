@@ -20,8 +20,18 @@ import { ciudadesBase, copy, circulosDemo, type CirculoDemo } from "./landing-da
 import { useSeleccion } from "./seleccion";
 import { Check } from "./simbolos";
 
-type SugerenciaUI = { titulo: string; detalle: string; destino: string; cta?: string };
-type Mensaje = { de: "yo" | "cozy"; t: string; fuentes?: string[]; sugerencia?: SugerenciaUI };
+type SugerenciaUI = { tipo?: string; titulo: string; detalle: string; destino: string; cta?: string; ciudad?: string };
+type Mensaje = { de: "yo" | "cozy"; t: string; fuentes?: string[]; sugerencia?: SugerenciaUI; sugerencias?: SugerenciaUI[] };
+
+const TIPO_SUGERENCIA_LABEL: Record<string, string> = {
+  experiencia: "Experiencia",
+  casa: "Casa",
+  circulo: "Círculo",
+  nodo: "Nodo de ciudad",
+  curso: "Curso",
+  profesional: "Profesional / Casa verificada",
+  espera: "Lista de espera",
+};
 type Pestaña = "cozy" | "circulos" | "encuentros";
 
 /** Hora de pared en una zona IANA → instante UTC (sin librerías). */
@@ -154,12 +164,14 @@ export function CozyComunidad({ circulos = circulosDemo }: { circulos?: CirculoD
     setEscribiendo(true);
     let respuesta = carga.respuesta;
     let fuentes: string[] = [copyEcosistema.cargas.nota];
-    let sugerencia: SugerenciaUI = {
-      titulo: "Consultando la red de tu ciudad…",
-      detalle: "Leyendo casas, experiencias y círculos publicados.",
-      destino: "#lista",
-      cta: "Lista de espera",
-    };
+    let sugerencias: SugerenciaUI[] = [
+      {
+        titulo: "Consultando la red de tu ciudad…",
+        detalle: "Leyendo casas, experiencias, círculos, cursos y profesionales publicados.",
+        destino: "#lista",
+        cta: "Lista de espera",
+      },
+    ];
     try {
       const url = `/api/holistica/match/cozy?carga=${encodeURIComponent(id)}&ciudad=${encodeURIComponent(ciudad?.nombre ?? "")}`;
       const peticion = await fetch(url, { cache: "no-store" });
@@ -167,21 +179,27 @@ export function CozyComunidad({ circulos = circulosDemo }: { circulos?: CirculoD
       const lista: SugerenciaUI[] = Array.isArray(datos.sugerencias) ? datos.sugerencias : [];
       const primera = lista[0];
       if (datos.sinDatos || !primera) {
-        respuesta = `${carga.respuesta} Ahora mismo no encontramos círculos, casas ni experiencias publicadas para esta carga${ciudad?.nombre ? ` en ${ciudad.nombre}` : ""}. Puedes dejar tu interés en la lista de espera y te avisamos cuando abra.`;
-        sugerencia = {
-          titulo: primera?.titulo ?? "Todavía no hay una propuesta publicada",
-          detalle: primera?.detalle ?? "Sin coincidencia real en la base; no inventamos fechas, precios ni cupos.",
-          destino: "#lista",
-          cta: "Dejar mi interés en la lista de espera",
-        };
+        respuesta = `${carga.respuesta} Ahora mismo no encontramos círculos, casas, experiencias, cursos ni profesionales publicados para esta carga${ciudad?.nombre ? ` en ${ciudad.nombre}` : ""}. Puedes dejar tu interés en la lista de espera y te avisamos cuando abra.`;
+        sugerencias = [
+          {
+            titulo: primera?.titulo ?? "Todavía no hay una propuesta publicada",
+            detalle: primera?.detalle ?? "Sin coincidencia real en la base; no inventamos fechas, precios ni cupos.",
+            destino: "#lista",
+            cta: "Dejar mi interés en la lista de espera",
+          },
+        ];
         fuentes = ["Sin coincidencia real en la base", copyEcosistema.cargas.nota];
       } else {
-        sugerencia = {
-          titulo: primera.titulo,
-          detalle: primera.detalle,
-          destino: primera.destino,
-          cta: primera.destino === "#cozy" ? copyEcosistema.cargas.verCirculos : copyEcosistema.cargas.verCasa,
-        };
+        // PR 6 · tarjetas reales (hasta 3): casa/experiencia, círculo, curso
+        // o profesional verificado, tal como salen de la base.
+        sugerencias = lista.slice(0, 3).map((s) => ({
+          tipo: s.tipo,
+          titulo: s.titulo,
+          detalle: s.detalle,
+          destino: s.destino,
+          ciudad: s.ciudad,
+          cta: s.destino === "#cozy" ? copyEcosistema.cargas.verCirculos : copyEcosistema.cargas.verCasa,
+        }));
         fuentes = [
           `Red real de ${datos.ciudad || "tu ciudad"} · ${lista.length} propuesta(s)`,
           copyEcosistema.cargas.nota,
@@ -189,16 +207,18 @@ export function CozyComunidad({ circulos = circulosDemo }: { circulos?: CirculoD
       }
     } catch {
       respuesta = `${carga.respuesta} En este momento no pudimos consultar la red presencial; no te voy a sugerir algo que no pueda confirmar. Puedes dejar tu interés en la lista de espera.`;
-      sugerencia = {
-        titulo: "Sin lectura de la red en este momento",
-        detalle: "Inténtalo de nuevo en unos minutos; mientras tanto, la lista de espera está abierta.",
-        destino: "#lista",
-        cta: "Dejar mi interés en la lista de espera",
-      };
+      sugerencias = [
+        {
+          titulo: "Sin lectura de la red en este momento",
+          detalle: "Inténtalo de nuevo en unos minutos; mientras tanto, la lista de espera está abierta.",
+          destino: "#lista",
+          cta: "Dejar mi interés en la lista de espera",
+        },
+      ];
       fuentes = ["Sin lectura de la base", copyEcosistema.cargas.nota];
     }
     setEscribiendo(false);
-    setChat((prev) => [...prev, { de: "cozy", t: respuesta, fuentes, sugerencia }]);
+    setChat((prev) => [...prev, { de: "cozy", t: respuesta, fuentes, sugerencias }]);
   }
 
   function teclasPestana(evento: KeyboardEvent<HTMLDivElement>) {
@@ -309,26 +329,34 @@ export function CozyComunidad({ circulos = circulosDemo }: { circulos?: CirculoD
                       ))}
                     </div>
                   )}
-                  {m.sugerencia && (
-                    <div className="rh-sug-nodo">
-                      <span className="rh-mini-t">{copyEcosistema.cargas.sugerenciaT}</span>
-                      <b className="rh-serif">{m.sugerencia.titulo}</b>
-                      <small>{m.sugerencia.detalle}</small>
-                      {m.sugerencia.destino === "#cozy" ? (
+                  {(m.sugerencias ?? (m.sugerencia ? [m.sugerencia] : [])).map((sug, k) => (
+                    <div className="rh-sug-nodo" key={`${sug.titulo}-${k}`}>
+                      <span className="rh-mini-t">
+                        {copyEcosistema.cargas.sugerenciaT}
+                        {sug.tipo ? ` · ${TIPO_SUGERENCIA_LABEL[sug.tipo] ?? sug.tipo}` : ""}
+                      </span>
+                      <b className="rh-serif">{sug.titulo}</b>
+                      <small>{sug.detalle}</small>
+                      {sug.ciudad ? <small>{sug.ciudad}</small> : null}
+                      {sug.destino === "#cozy" ? (
                         <button
                           type="button"
                           className="rh-enlace rh-enlace-btn"
                           onClick={() => setPestana("circulos")}
                         >
-                          {m.sugerencia.cta ?? copyEcosistema.cargas.verCirculos}
+                          {sug.cta ?? copyEcosistema.cargas.verCirculos}
                         </button>
+                      ) : /^https?:\/\//i.test(sug.destino) ? (
+                        <a className="rh-enlace" href={sug.destino} target="_blank" rel="noreferrer noopener">
+                          {sug.cta ?? copyEcosistema.cargas.verCasa}
+                        </a>
                       ) : (
-                        <a className="rh-enlace" href={m.sugerencia.destino}>
-                          {m.sugerencia.cta ?? copyEcosistema.cargas.verCasa}
+                        <a className="rh-enlace" href={sug.destino}>
+                          {sug.cta ?? copyEcosistema.cargas.verCasa}
                         </a>
                       )}
                     </div>
-                  )}
+                  ))}
                 </div>
               ))}
               {escribiendo && (

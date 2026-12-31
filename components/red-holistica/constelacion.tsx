@@ -12,9 +12,9 @@ import { useMemo, useState } from "react";
 import type { CasaPublica, ExperienciaPublica } from "../../lib/holistica/ecosistema";
 import type { ProfesionalPublico } from "../../lib/holistica/directorio";
 import { etiquetaKind } from "../../lib/holistica/agenda";
+import { coincideConConsulta } from "../../lib/holistica/catalogo";
 import {
   casasSemilla,
-  coincideTexto,
   copyEcosistema,
   nodosConstelacion,
   profesionalesSemilla,
@@ -79,6 +79,10 @@ export function Constelacion({
   const Necesidades = nodosConstelacion.filter((n) => n.categoria === "necesidad");
   const nodoActivo = nodosConstelacion.find((n) => n.id === activo) ?? null;
   const termino = nodoActivo ? nodoActivo.etiqueta : consulta;
+  /* PR 6 · el lienzo dibuja los 13 nodos históricos; el catálogo completo
+     (43) vive en los chips y en la búsqueda con alias, sin acentos. */
+  const nodosVisor = nodosConstelacion.slice(0, POSICIONES.length);
+  const coincideTermino = (etiquetas: string[]) => coincideConConsulta(etiquetas, termino);
 
   const resultados = useMemo<Resultado[]>(() => {
     const enCiudad = (nombreCiudad: string) => ciudadFiltro === "todas" || ciudadFiltro === nombreCiudad;
@@ -103,7 +107,7 @@ export function Constelacion({
           ...casa.practicas, ...casa.necesidades, casa.tipo, casa.nombre,
           ...propias.flatMap((exp) => [...exp.practicas, ...exp.necesidades, exp.tipo, exp.titulo]),
         ];
-        if (coincideTexto(etiquetas, termino)) {
+        if (coincideTermino(etiquetas)) {
           const agenda = propias.length > 0
             ? `${propias.length} ${propias.length === 1 ? "experiencia" : "experiencias"}`
             : "agenda en formación";
@@ -124,7 +128,7 @@ export function Constelacion({
         if (!enCiudad(exp.ciudad)) continue;
         if (exp.casaId && casas.some((casa) => casa.id === exp.casaId)) continue;
         const etiquetas = [...exp.practicas, ...exp.necesidades, exp.tipo, exp.titulo, exp.casaNombre];
-        if (coincideTexto(etiquetas, termino)) {
+        if (coincideTermino(etiquetas)) {
           out.push({
             id: exp.id,
             tipo: "casa",
@@ -141,7 +145,7 @@ export function Constelacion({
         for (const pro of profesionales) {
           if (!enCiudad(pro.city)) continue;
           const etiquetas = [...pro.practices, pro.focus, pro.kind, pro.name, pro.description];
-          if (coincideTexto(etiquetas, termino)) {
+          if (coincideTermino(etiquetas)) {
             const lugar = [pro.city, pro.stateRegion].filter(Boolean).join(", ");
             out.push({
               id: pro.id,
@@ -162,7 +166,7 @@ export function Constelacion({
     for (const casa of casasSemilla) {
       if (!enCiudad(casa.ciudad)) continue;
       const etiquetas = [...casa.practicas, ...casa.necesidades, casa.tipo, casa.titulo];
-      if (coincideTexto(etiquetas, termino)) {
+      if (coincideTermino(etiquetas)) {
         out.push({
           id: casa.id,
           tipo: "casa",
@@ -178,7 +182,7 @@ export function Constelacion({
     for (const pro of profesionalesSemilla) {
       if (!enCiudad(pro.ciudad)) continue;
       const etiquetas = [...pro.practicas, ...pro.necesidades, pro.rol, pro.nombre];
-      if (coincideTexto(etiquetas, termino)) {
+      if (coincideTermino(etiquetas)) {
         out.push({
           id: pro.id,
           tipo: "profesional",
@@ -195,7 +199,7 @@ export function Constelacion({
       const ciu = ciudadesBase.find((x) => x.id === circulo.ciudadId);
       if (!ciu || !enCiudad(ciu.nombre)) continue;
       const etiquetas = [circulo.tema, ciu.nombre, "Respiración", "Escritura", "Propósito"];
-      if (coincideTexto(etiquetas, termino)) {
+      if (coincideTermino(etiquetas)) {
         out.push({
           id: circulo.id,
           tipo: "circulo",
@@ -237,10 +241,10 @@ export function Constelacion({
                   y1={POSICIONES[a][1]}
                   x2={POSICIONES[b][0]}
                   y2={POSICIONES[b][1]}
-                  className={activo === nodosConstelacion[a]?.id || activo === nodosConstelacion[b]?.id ? "is-on" : undefined}
+                  className={activo === nodosVisor[a]?.id || activo === nodosVisor[b]?.id ? "is-on" : undefined}
                 />
               ))}
-              {nodosConstelacion.map((nodo, i) => (
+              {nodosVisor.map((nodo, i) => (
                 <circle
                   key={nodo.id}
                   cx={POSICIONES[i][0]}

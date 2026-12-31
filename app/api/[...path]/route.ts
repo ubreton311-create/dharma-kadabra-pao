@@ -92,6 +92,10 @@ import * as matchMensajes from "../holistica/match/conversaciones/[id]/mensajes/
 import * as matchAcciones from "../holistica/match/conversaciones/[id]/acciones/handler";
 import * as holisticasNotificaciones from "../holistica/notificaciones/handler";
 import * as holisticasSeguridad from "../holistica/admin/seguridad/handler";
+import * as holisticasSalas from "../holistica/salas/handler";
+import * as holisticaSalaPorSlug from "../holistica/salas/[slug]/handler";
+import * as holisticaSalaMensajes from "../holistica/salas/[slug]/mensajes/handler";
+import * as holisticoDirectorioPublico from "../holistica/directorio-publico/handler";
 import * as userById from "../users/[id]/handler";
 
 export const dynamic = "force-dynamic";
@@ -246,6 +250,11 @@ const routeHandlers: Record<string, HandlerGroup> = {
   "holistica/match/conversaciones/[id]/acciones": { POST: matchAcciones.POST, PATCH: matchAcciones.PATCH },
   "holistica/notificaciones": { GET: holisticasNotificaciones.GET, PATCH: holisticasNotificaciones.PATCH },
   "holistica/admin/seguridad": { GET: holisticasSeguridad.GET, PATCH: holisticasSeguridad.PATCH },
+  // PR 6 · salas de comunidad y directorio público de solo lectura.
+  "holistica/salas": { GET: holisticasSalas.GET },
+  "holistica/salas/[slug]": { POST: holisticaSalaPorSlug.POST },
+  "holistica/salas/[slug]/mensajes": { GET: holisticaSalaMensajes.GET, POST: holisticaSalaMensajes.POST },
+  "holistica/directorio-publico": { GET: holisticoDirectorioPublico.GET },
 };
 
 /**
@@ -347,8 +356,18 @@ function resolveCozyMemberEndpoint(path: string[]) {
   return null;
 }
 
-/** Rutas de mensajería consciente (`/api/holistica/match/conversaciones/...`). */
+/** Rutas de mensajería consciente (`/api/holistica/match/conversaciones/...`) y salas PR 6. */
 function resolveHolisticaEndpoint(path: string[]) {
+  // PR 6 · salas de comunidad (`/api/holistica/salas`, `/[slug]`, `/[slug]/mensajes`).
+  if (path[0] === "holistica" && path[1] === "salas") {
+    if (path.length === 2) return { key: "holistica/salas", params: undefined };
+    const slug = path[2];
+    if (path.length === 3) return { key: "holistica/salas/[slug]", params: { slug } };
+    if (path.length === 4 && path[3] === "mensajes") {
+      return { key: "holistica/salas/[slug]/mensajes", params: { slug } };
+    }
+    return null;
+  }
   if (path[0] !== "holistica" || path[1] !== "match" || path[2] !== "conversaciones") return null;
   if (path.length === 3) return { key: "holistica/match/conversaciones", params: undefined };
   if (path.length === 5) {

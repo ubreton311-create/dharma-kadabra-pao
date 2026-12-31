@@ -11,6 +11,7 @@
  * Módulo neutro (sin React ni servidor): lo leen Componentes de Servidor,
  * islas cliente y pruebas.
  */
+import { CATALOGO_PRACTICAS_Y_NECESIDADES } from "../../lib/holistica/catalogo";
 import { formatMxn, timeZoneLabel } from "../../lib/red-holistica/format";
 import { normalizar, type Intencion, type Region } from "./landing-data";
 
@@ -350,22 +351,12 @@ export const profesionalesSemilla: ProfesionalSemilla[] = [
   },
 ];
 
-/** Prácticas y necesidades de la Constelación (búsqueda sin acentos). */
-export const nodosConstelacion: NodoConstelacion[] = [
-  { id: "reiki", etiqueta: "Reiki", categoria: "practica", alias: ["energia", "sanacion"] },
-  { id: "respiracion", etiqueta: "Respiración", categoria: "practica", alias: ["breathwork", "calma"] },
-  { id: "duelo", etiqueta: "Duelo", categoria: "necesidad", alias: ["perdida", "despedida"] },
-  { id: "coaching", etiqueta: "Coaching", categoria: "practica", alias: ["proposito", "metas"] },
-  { id: "meditacion", etiqueta: "Meditación", categoria: "practica", alias: ["mindfulness", "silencio"] },
-  { id: "runas", etiqueta: "Runas", categoria: "practica", alias: ["oraculo", "ritual"] },
-  { id: "terapia-corporal", etiqueta: "Terapia corporal", categoria: "practica", alias: ["cuerpo", "somatico"] },
-  { id: "escritura", etiqueta: "Escritura", categoria: "practica", alias: ["journaling", "bitacora"] },
-  { id: "burnout", etiqueta: "Burnout", categoria: "necesidad", alias: ["agotamiento", "cansancio"] },
-  { id: "sueno", etiqueta: "Sueño", categoria: "necesidad", alias: ["insomnio", "descanso"] },
-  { id: "ansiedad", etiqueta: "Ansiedad", categoria: "necesidad", alias: ["nervios", "calma"] },
-  { id: "soledad", etiqueta: "Soledad", categoria: "necesidad", alias: ["compania", "tribu"] },
-  { id: "cambios", etiqueta: "Mi vida está cambiando", categoria: "necesidad", alias: ["transicion", "ciclo"] },
-];
+/**
+ * Prácticas y necesidades de la Constelación (búsqueda sin acentos).
+ * PR 6: la fuente única es `lib/holistica/catalogo.ts` (43 nodos); aquí solo
+ * se reexporta con el nombre histórico que consumen la UI y las pruebas.
+ */
+export const nodosConstelacion: NodoConstelacion[] = CATALOGO_PRACTICAS_Y_NECESIDADES;
 
 /** Las seis cargas de «¿Qué llevas cargando a solas?» y la respuesta cálida de Cozy. */
 export const cargasCozy: CargaCozy[] = [
