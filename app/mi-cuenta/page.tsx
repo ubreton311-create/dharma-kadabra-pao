@@ -18,8 +18,9 @@ import { CalendarDays, Compass, Sparkles } from "lucide-react";
 import { AutoSiteHeader } from "@/components/dk/auto-site-header";
 import { SiteFooter } from "@/components/dk/site-footer";
 import { AccountPanel } from "@/components/dk/account/account-panel";
-import { CustomerAuth } from "@/components/dk/account/customer-auth";
-import { DkToastProvider, Kicker, SectionTitle } from "@/components/dk/ui";
+import { CustomerAuth } from "@/components/auth/customer-auth";
+import { DkToastProvider } from "@/components/dk/ui";
+import { isGoogleAuthEnabled } from "@/lib/auth/google";
 import { MemberShell } from "@/components/dk/member/member-shell";
 import { HubAcademiaCard, HubJournalCard } from "@/components/dk/member/hub-cards";
 import { SessionActions } from "@/components/dk/member/session-actions";
@@ -92,6 +93,8 @@ export default async function MiCuentaPage({
   const params = searchParams ? await searchParams : {};
   const callbackUrl = safeCallback(params.callbackUrl);
   const token = Array.isArray(params.token) ? params.token[0] : params.token;
+  const rawAccess = Array.isArray(params.acceso) ? params.acceso[0] : params.acceso;
+  const accessStatus = rawAccess === "google-no-disponible" || rawAccess === "google-error" ? rawAccess : undefined;
 
   const session = await getCustomerSession();
 
@@ -100,22 +103,13 @@ export default async function MiCuentaPage({
       <DkToastProvider>
         <AutoSiteHeader />
         <main className="bg-dk-crema text-dk-cafe">
-          <section className="px-[clamp(20px,6vw,104px)] pb-6 pt-[118px]">
-            <div className="mx-auto w-full max-w-[540px] text-center">
-              <Kicker align="center">Tu espacio personal</Kicker>
-              <SectionTitle as="h1" className="text-center">
-                Vuelve a tu<em className="italic text-dk-oro-tinta"> centro.</em>
-              </SectionTitle>
-              <p className="mx-auto mt-4 max-w-[44ch] text-[15px] leading-[1.75] text-dk-humo">
-                Entra para ver tus sesiones, reagendar o cancelar. Si es tu primera vez, crea tu
-                cuenta en un minuto.
-              </p>
-            </div>
-          </section>
-
-          <section className="px-[clamp(20px,6vw,104px)] pb-[clamp(64px,9vw,120px)] pt-8">
+          <section className="pt-[76px] min-[1180px]:pt-[92px]">
             {token ? <ResetNotice /> : null}
-            <CustomerAuth callbackUrl={callbackUrl} />
+            <CustomerAuth
+              callbackUrl={callbackUrl}
+              googleEnabled={isGoogleAuthEnabled()}
+              accessStatus={accessStatus}
+            />
           </section>
         </main>
         <SiteFooter />

@@ -95,6 +95,8 @@ model Customer {
   // Recuperación de contraseña: solo se guarda el hash del token + expiración.
   resetTokenHash      String?
   resetTokenExpiresAt DateTime?
+  // OAuth de Google: hash HMAC del `sub`, nunca el identificador en claro.
+  googleSubHash       String?   @unique
   appointments   Appointment[]
   purchases      Purchase[]
   audioPurchases AudioPurchase[]
