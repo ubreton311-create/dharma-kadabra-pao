@@ -177,8 +177,11 @@ export function ConversacionesConscientes({ initialId = "" }: { initialId?: stri
           <p className="mt-2 text-[13px] leading-6 text-dk-humo">
             Esta bandeja se abre únicamente cuando tú y otra persona declaran la misma intención en el Match consciente. Hasta entonces nadie puede escribirte ni leer tus datos de contacto.
           </p>
-          <Link href="/red-holistica#como-funciona" className="mt-3 inline-flex min-h-[38px] items-center rounded-full border border-dk-oro/60 bg-dk-oro/20 px-4 text-[11px] font-semibold text-dk-oro-tinta">
-            Explorar el Match consciente
+          <p className="mt-2 text-[13px] leading-6 text-dk-cafe">
+            Cuando tengas un match recíproco podrán conversar aquí.
+          </p>
+          <Link href="/red-holistica#match" className="mt-3 inline-flex min-h-[38px] items-center rounded-full border border-dk-oro/60 bg-dk-oro/20 px-4 text-[11px] font-semibold text-dk-oro-tinta">
+            Ir al Match holístico
           </Link>
         </div>
       ) : (
