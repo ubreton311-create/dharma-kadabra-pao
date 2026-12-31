@@ -22,7 +22,7 @@
 import { resolveDb, isUniqueViolation, type CommunityDb } from "./db";
 import { APPEAL_WINDOW_DAYS, type CommunityNotificationType } from "./types";
 
-export type CommunityEmailTemplate = "COMMUNITY_DIGEST" | "MODERATION_NOTICE";
+export type CommunityEmailTemplate = "COMMUNITY_DIGEST" | "MODERATION_NOTICE" | "HOLISTICA_NOTICE";
 
 export type EmailOutboxStatus = "PENDING" | "SENT" | "FAILED" | "SKIPPED";
 
@@ -60,6 +60,18 @@ async function defaultSend(input: EmailSenderInput): Promise<{ ok: boolean; id?:
   const React = await import("react");
   const { sendEmail } = await import("../resend");
   const { appBaseUrl } = await import("../resend");
+
+  if (input.template === "HOLISTICA_NOTICE") {
+    const { HolisticNoticeEmail } = await import("../../emails/HolisticNoticeEmail");
+    return sendEmail({
+      to: input.to,
+      subject: input.subject,
+      react: React.createElement(HolisticNoticeEmail, {
+        ...(input.payload as object),
+        baseUrl: appBaseUrl(),
+      }) as never,
+    });
+  }
 
   if (input.template === "MODERATION_NOTICE") {
     const { CommunityModerationNotice } = await import("../../emails/CommunityModerationNotice");
@@ -113,6 +125,8 @@ export async function queueEmail(
     payload: Record<string, unknown>;
     idempotencyKey: string;
     scheduledFor?: Date;
+    /** PR 4: la red holística usa la misma cola sin mezclarse con el digest. */
+    category?: "community" | "holistica";
   },
 ): Promise<QueuedEmail | null> {
   try {
@@ -122,7 +136,7 @@ export async function queueEmail(
         subject: email.subject,
         template: email.template,
         payload: email.payload,
-        category: "community",
+        category: email.category ?? "community",
         idempotencyKey: email.idempotencyKey,
         scheduledFor: email.scheduledFor ?? new Date(),
       },

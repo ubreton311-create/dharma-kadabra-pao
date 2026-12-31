@@ -58,8 +58,10 @@ export interface NavItem {
   public?: boolean;
   /** Solo visible cuando `FEATURE_DK_HOLISTIC_LANDING` está encendido. */
   holistic?: boolean;
-  /** Anclas del hub público, plegadas bajo la entrada principal. */
-  anchors?: readonly { label: string; href: string }[];
+  /** Rutas internas adicionales que activan esta entrada (p. ej. el panel). */
+  matchPaths?: readonly string[];
+  /** Anclas del hub público o subaccesos, plegadas bajo la entrada principal. */
+  anchors?: readonly { label: string; href: string; internal?: boolean }[];
 }
 
 export interface NavGroup {
@@ -79,10 +81,12 @@ export interface NavGroup {
  */
 export const DASHBOARD_NAVIGATION: NavGroup[] = [
   {
-    title: "Inicio",
+    // PR 4 · Orden obligatorio: Inicio → Red Holística (junto a Inicio) →
+    // Comunidad → Academia → Membresías → Reportes.
+    title: "Principal",
     items: [
       {
-        label: "Centro de comando",
+        label: "Inicio",
         href: "/dashboard",
         icon: LayoutDashboard,
         description: "KPIs, accesos rápidos y actividad del día.",
@@ -95,28 +99,58 @@ export const DASHBOARD_NAVIGATION: NavGroup[] = [
         description: "Conexiones conscientes por intención · América al mundo.",
         public: true,
         holistic: true,
+        matchPaths: ["/dashboard/red-holistica"],
         anchors: [
-          { label: "Match", href: "/red-holistica#como-funciona" },
-          { label: "Mapa / Nodos", href: "/red-holistica#ciudades" },
+          { label: "Operación Red Holística", href: "/dashboard/red-holistica", internal: true },
+          { label: "Nodos / Ciudades", href: "/dashboard/red-holistica?tab=nodos", internal: true },
+          { label: "Casas", href: "/dashboard/red-holistica?tab=casas", internal: true },
+          { label: "Experiencias", href: "/dashboard/red-holistica?tab=experiencias", internal: true },
+          { label: "Solicitudes", href: "/dashboard/red-holistica?tab=solicitudes", internal: true },
+          { label: "Reservas", href: "/dashboard/red-holistica?tab=reservas", internal: true },
+          { label: "Match / Perfiles", href: "/dashboard/red-holistica?tab=match", internal: true },
+          { label: "Conversaciones / Seguridad", href: "/dashboard/red-holistica?tab=seguridad", internal: true },
+          { label: "Ver /red-holistica (público)", href: "/red-holistica" },
+          { label: "Match consciente", href: "/red-holistica#como-funciona" },
+          { label: "Ciudades", href: "/red-holistica#ciudades" },
           { label: "Casas y Experiencias", href: "/red-holistica#casas" },
+          { label: "Profesionales", href: "/red-holistica#profesionales" },
           { label: "Constelación", href: "/red-holistica#constelacion" },
-          { label: "Profesionales / Casas", href: "/red-holistica#profesionales" },
-          { label: "Cozy", href: "/red-holistica#cozy" },
+          { label: "Cozy Comunidad", href: "/red-holistica#cozy" },
         ],
+      },
+      {
+        label: "Comunidad",
+        href: "/dashboard/comunidad",
+        icon: MessagesSquare,
+        description: "Cola de moderación, apelaciones, invitaciones y lista de espera.",
+        roles: ["ADMIN"],
+      },
+      {
+        label: "Academia",
+        href: "/dashboard/academia",
+        icon: GraduationCap,
+        description: "Cursos, lecciones y estado de publicación.",
+        roles: ["ADMIN"],
+      },
+      {
+        label: "Membresías",
+        href: "/dashboard/membresias",
+        icon: Crown,
+        description: "Altas manuales, vigencia y renovaciones.",
+        roles: ["ADMIN"],
+      },
+      {
+        label: "Reportes",
+        href: "/dashboard/reportes",
+        icon: BarChart3,
+        description: "Números del negocio y de la comunidad en un solo panel.",
+        roles: ["ADMIN"],
       },
     ],
   },
   {
     title: "Operación",
     items: [
-      {
-        label: "Operación Red Holística",
-        href: "/dashboard/red-holistica",
-        icon: Compass,
-        description: "Nodos, casas, experiencias, reservas y solicitudes en vivo.",
-        roles: ["ADMIN", "ENGINEER"],
-        holistic: true,
-      },
       {
         label: "Punto de Venta",
         href: "/dashboard/pos",
@@ -173,13 +207,6 @@ export const DASHBOARD_NAVIGATION: NavGroup[] = [
         description: "Meditaciones y pistas de audio.",
       },
       {
-        label: "Academia",
-        href: "/dashboard/academia",
-        icon: GraduationCap,
-        description: "Cursos, lecciones y estado de publicación.",
-        roles: ["ADMIN"],
-      },
-      {
         label: "Video",
         href: "/dashboard/video",
         icon: Video,
@@ -225,36 +252,10 @@ export const DASHBOARD_NAVIGATION: NavGroup[] = [
         roles: ["ADMIN"],
       },
       {
-        label: "Membresías",
-        href: "/dashboard/membresias",
-        icon: Crown,
-        description: "Altas manuales, vigencia y renovaciones.",
-        roles: ["ADMIN"],
-      },
-      {
         label: "Runas",
         href: "/dashboard/runas",
         icon: BookOpen,
         description: "Programa de recompensas para clientes.",
-        roles: ["ADMIN"],
-      },
-    ],
-  },
-  {
-    title: "Comunidad",
-    items: [
-      {
-        label: "Comunidad",
-        href: "/dashboard/comunidad",
-        icon: MessagesSquare,
-        description: "Cola de moderación, apelaciones, invitaciones y lista de espera.",
-        roles: ["ADMIN"],
-      },
-      {
-        label: "Reportes",
-        href: "/dashboard/reportes",
-        icon: BarChart3,
-        description: "Números del negocio y de la comunidad en un solo panel.",
         roles: ["ADMIN"],
       },
     ],
@@ -375,10 +376,11 @@ export function getNavigationForRole(
 }
 
 /** Marca la entrada activa (coincidencia exacta o prefijo de subruta). */
-export function isNavItemActive(pathname: string, href: string): boolean {
+export function isNavItemActive(pathname: string, href: string, matchPaths: readonly string[] = []): boolean {
   const clean = pathname.split("?")[0].replace(/\/$/, "") || "/dashboard";
   if (href === "/dashboard") return clean === "/dashboard";
-  return clean === href || clean.startsWith(`${href}/`);
+  if (clean === href || clean.startsWith(`${href}/`)) return true;
+  return matchPaths.some((extra) => clean === extra || clean.startsWith(`${extra}/`));
 }
 
 /** Devuelve la entrada del menú que corresponde a la ruta actual (o null). */
@@ -389,7 +391,7 @@ export function findActiveNavItem(
 ): NavItem | null {
   for (const group of getNavigationForRole(role, options)) {
     for (const item of group.items) {
-      if (isNavItemActive(pathname, item.href)) return item;
+      if (isNavItemActive(pathname, item.href, item.matchPaths)) return item;
     }
   }
   return null;

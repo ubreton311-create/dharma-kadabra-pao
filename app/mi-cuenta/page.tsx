@@ -239,6 +239,20 @@ export default async function MiCuentaPage({
 
             {FEATURES.FEATURE_DK_HOLISTIC_LANDING ? (
               <MemberCard
+                eyebrow="Match consciente"
+                title="Conversaciones conscientes"
+                href="/mi-cuenta/conversaciones"
+                description="Tu bandeja privada de mensajes. Solo se abre cuando dos personas declaran la misma intención (Match MUTUAL); nunca se comparten correo ni teléfono."
+                footer={
+                  <span className="inline-flex items-center gap-2 text-[11px] uppercase tracking-[.16em] text-dk-oro-tinta">
+                    <Compass size={13} aria-hidden="true" /> Abrir bandeja →
+                  </span>
+                }
+              />
+            ) : null}
+
+            {FEATURES.FEATURE_DK_HOLISTIC_LANDING ? (
+              <MemberCard
                 eyebrow="Match holístico"
                 title={mazo?.perfilPropio ? "Tu perfil holístico" : "Crea tu perfil de match"}
                 href="/red-holistica#como-funciona"
@@ -316,6 +330,8 @@ export default async function MiCuentaPage({
               </p>
               <ul className="flex flex-wrap gap-2">
                 {[
+                  ["Red Holística", "/red-holistica"],
+                  ["Conversaciones conscientes", "/mi-cuenta/conversaciones"],
                   ["Comunidad", "/mi-cuenta/comunidad"],
                   ["Círculos", "/mi-cuenta/comunidad/circulos"],
                   ["Cozy", "/mi-cuenta/cozy"],

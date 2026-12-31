@@ -15,7 +15,8 @@
  * como evento real. Filtros por región y tipo funcionan en ambos modos.
  */
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import type { ExperienciaPublica } from "../../lib/holistica/ecosistema";
+import type { CasaPublica, ExperienciaPublica } from "../../lib/holistica/ecosistema";
+import { agendaTexto } from "../../lib/holistica/agenda";
 import { casasSemilla, copyEcosistema, precioMXN, type TipoExperiencia } from "./ecosistema-data";
 import { normalizar, regiones } from "./landing-data";
 import { useSeleccion } from "./seleccion";
@@ -117,11 +118,14 @@ type Confirmacion = { folio: string; cupoRestante: number; importe: number | nul
 export function CasasYExperiencias({
   experiencias = [],
   datosReales = false,
+  casas = [],
 }: {
   /** Experiencias PUBLICadas leídas de Postgres en el servidor. */
   experiencias?: ExperienciaPublica[];
   /** `true` solo si la lectura de base fue real. */
   datosReales?: boolean;
+  /** PR 4: casas ACTIVE reales; se listan con su agenda y CTA de contacto/reserva. */
+  casas?: CasaPublica[];
 }) {
   const c = copyEcosistema.casas;
   const { ciudad } = useSeleccion();
@@ -339,6 +343,51 @@ export function CasasYExperiencias({
               </li>
             ))}
           </ul>
+        )}
+
+        {/* PR 4: casas ACTIVE reales con agenda y CTA de contacto/reserva.
+            Con bookingUrl publicado el CTA abre esa agenda; sin él, lleva al
+            formulario de solicitud de la red (#profesionales). */}
+        {datosReales && casas.length > 0 && (
+          <div className="rh-casas-activas">
+            <h3 className="rh-serif rh-sub-t">Casas activas y su agenda</h3>
+            <ul className="rh-pro-list">
+              {casas.map((casaActiva) => {
+                const agenda = agendaTexto(casaActiva.schedule);
+                return (
+                  <li key={casaActiva.id}>
+                    <span className="rh-tag">{casaActiva.esDemo ? copyEcosistema.casas.semilla : copyEcosistema.casas.real}</span>
+                    <b className="rh-serif">{casaActiva.nombre}</b>
+                    <small>
+                      {([casaActiva.ciudad, casaActiva.estadoRegion].filter(Boolean).join(", ") || "Ciudad por confirmar")}
+                      {casaActiva.pais ? `, ${casaActiva.pais}` : ""}
+                      {" · "}
+                      {casaActiva.tipo}
+                      {` · cupo ${casaActiva.capacidad}`}
+                      {casaActiva.verificada ? " · verificada" : ""}
+                      {agenda ? ` · ${agenda}` : ""}
+                    </small>
+                    {casaActiva.bookingUrl ? (
+                      <a
+                        className="rh-enlace"
+                        href={casaActiva.bookingUrl}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                      >
+                        Agendar en la casa
+                        <Flecha />
+                      </a>
+                    ) : (
+                      <a className="rh-enlace" href="#profesionales">
+                        Solicitar a esta casa
+                        <Flecha />
+                      </a>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         )}
 
         <p className="rh-eco-nota">{datosReales ? c.realNota : c.notaPrecios}</p>

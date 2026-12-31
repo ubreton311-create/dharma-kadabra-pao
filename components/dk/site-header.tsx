@@ -46,7 +46,8 @@ export type DkIconName =
   | "runas"
   | "equipo"
   | "panel"
-  | "tienda";
+  | "tienda"
+  | "red";
 
 type NavItem = {
   href: string;
@@ -57,11 +58,14 @@ type NavItem = {
   staff?: boolean;
   /** Desactiva el prefetch del router para no servir la caché al navegar. */
   prefetch?: boolean;
+  /** Solo visible en Home cuando FEATURE_DK_HOLISTIC_LANDING está encendido. */
+  holistic?: boolean;
 };
 
 /** Mismo orden y mismas rutas que el menú del prototipo de la Fase 3. */
 const NAV: NavItem[] = [
   { href: "/", label: "Inicio", short: "Inicio", icon: "home" },
+  { href: "/red-holistica", label: "Red Holística", short: "Red Holística", icon: "red", holistic: true },
   {
     href: "/lecturas/akashicos",
     label: "REGISTROS AKÁSHICOS",
@@ -122,6 +126,7 @@ export function DkIcon({ name, className }: { name: DkIconName; className?: stri
     // Cuatro cuadrantes: el panel.
     panel: <path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z" />,
     tienda: <path d="M5 8h14l1 13H4zM9 10V6a3 3 0 0 1 6 0v4" />,
+    red: <><circle cx="9" cy="12" r="4.5" /><circle cx="15" cy="12" r="4.5" /></>,
   };
 
   return (
@@ -193,7 +198,11 @@ const esActiva = (pathname: string, href: string) =>
   href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 
 /** `sinRunas`: para páginas dedicadas a otra lectura, que no enlazan a las runas. */
-export function SiteHeader({ sinRunas = false, marcaAccesible = false }: { sinRunas?: boolean; marcaAccesible?: boolean } = {}) {
+export function SiteHeader({
+  sinRunas = false,
+  marcaAccesible = false,
+  holisticLanding = false,
+}: { sinRunas?: boolean; marcaAccesible?: boolean; holisticLanding?: boolean } = {}) {
   const pathname = usePathname();
   const isStaff = useIsStaff();
   const [scrolled, setScrolled] = useState(false);
@@ -209,7 +218,10 @@ export function SiteHeader({ sinRunas = false, marcaAccesible = false }: { sinRu
   }, []);
 
   const visibles = NAV.filter(
-    (item) => (!item.staff || isStaff) && !(sinRunas && item.icon === "runas"),
+    (item) =>
+      (!item.staff || isStaff) &&
+      !(sinRunas && item.icon === "runas") &&
+      (!item.holistic || holisticLanding),
   );
 
   return (

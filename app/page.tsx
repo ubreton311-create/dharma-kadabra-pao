@@ -130,7 +130,7 @@ export default function HomePage() {
           Génesis conserva sticky y los indicadores/cursor permanecen fixed. */}
       <div className="dk-home">
         <Experiencia />
-        <SiteHeader />
+        <SiteHeader holisticLanding={featureEnabled("FEATURE_DK_HOLISTIC_LANDING")} />
         <main className="overflow-x-clip bg-dk-crema text-dk-cafe">
           <HomeHero />
           <LunarStrip />

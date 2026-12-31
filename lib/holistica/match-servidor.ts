@@ -26,6 +26,7 @@ import {
   type ResultadoInteres,
   type ResultadoPerfil,
 } from "./match";
+import { crearNotificacionHolistica, type NotificacionDb } from "./notifications";
 import type { SugerenciasDb } from "./sugerencias";
 
 export { perfilPropio } from "./match";
@@ -138,7 +139,36 @@ export async function guardarMiPerfil(customerId: string, datos: PerfilHolistico
 export async function registrarMiInteres(customerId: string, datos: InteresInput) {
   const db = await cargarDbMatch();
   if (!db) return { ok: false, code: "ERROR_BD", error: "El match real aún no está disponible. Puedes explorar los ejemplos mientras tanto." } as ResultadoInteres;
-  return registrarInteres(db, customerId, datos);
+  const resultado = await registrarInteres(db, customerId, datos);
+  if (resultado.ok && resultado.estado === "MUTUAL") {
+    const perfil = await db.holisticMatchProfile.findUnique({ where: { id: datos.toProfileId } }).catch(() => null);
+    const otraId = perfil?.customerId;
+    if (otraId && otraId !== customerId) {
+      const notif = db as unknown as NotificacionDb;
+      const mutuoKey = `holistica:mutual:${[customerId, otraId].sort().join(":")}:${datos.intention}`;
+      await Promise.all([
+        crearNotificacionHolistica(notif, {
+          customerId,
+          kind: "MATCH_MUTUAL",
+          title: "Match consciente · ambas intenciones coinciden",
+          body: `Ahora pueden conversar con consentimiento mutuo en la intención «${datos.intention}».`,
+          targetUrl: "/mi-cuenta/conversaciones",
+          actorId: otraId,
+          idempotencyKey: `${mutuoKey}:${customerId}`,
+        }),
+        crearNotificacionHolistica(notif, {
+          customerId: otraId,
+          kind: "MATCH_MUTUAL",
+          title: "Match consciente · ambas intenciones coinciden",
+          body: `Ahora pueden conversar con consentimiento mutuo en la intención «${datos.intention}».`,
+          targetUrl: "/mi-cuenta/conversaciones",
+          actorId: customerId,
+          idempotencyKey: `${mutuoKey}:${otraId}`,
+        }),
+      ]);
+    }
+  }
+  return resultado;
 }
 
 /** Panel ADMIN: perfiles (sin datos de contacto) y métricas agregadas. */

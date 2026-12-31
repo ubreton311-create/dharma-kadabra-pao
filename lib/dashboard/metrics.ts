@@ -155,6 +155,10 @@ interface ReportDb extends MetricsDb {
   houseProfessionalApplication?: CountDelegate;
   matchInterest?: CountDelegate;
   holisticMatchProfile?: CountDelegate;
+  /* PR 4 · mensajería consciente: solo conteos agregados. */
+  matchMessage?: CountDelegate;
+  matchConversation?: CountDelegate;
+  matchReport?: CountDelegate;
   auditLog?: ListDelegate<{
     id: string;
     actorKind: string;
@@ -243,13 +247,20 @@ export interface DashboardReport {
   holistica: HolisticaReporte | null;
 }
 
-/** Conteos reales del ecosistema holístico (PR 2 + PR 3), sin cifras inventadas. */
+/** Conteos reales del ecosistema holístico (PR 2 + PR 3 + PR 4), sin cifras inventadas. */
 export interface HolisticaReporte {
   reservas: number;
   casasActivas: number;
   solicitudesPendientes: number;
   matchesMutuos: number;
   perfilesVisibles: number;
+  /** PR 4: mensajes publicados en conversaciones conscientes (agregado). */
+  mensajes: number;
+  /** PR 4: conversaciones activas y bloqueadas (agregados). */
+  conversacionesActivas: number;
+  conversacionesBloqueadas: number;
+  /** PR 4: reportes de conversación pendientes de revisión. */
+  reportesPendientes: number;
 }
 
 const DAY_MS = 86_400_000;
@@ -273,6 +284,9 @@ function reportDb(): ReportDb {
     houseProfessionalApplication: (prisma as unknown as ReportDb).houseProfessionalApplication,
     matchInterest: (prisma as unknown as ReportDb).matchInterest,
     holisticMatchProfile: (prisma as unknown as ReportDb).holisticMatchProfile,
+    matchMessage: (prisma as unknown as ReportDb).matchMessage,
+    matchConversation: (prisma as unknown as ReportDb).matchConversation,
+    matchReport: (prisma as unknown as ReportDb).matchReport,
   };
 }
 
@@ -478,16 +492,40 @@ export async function loadDashboardReport(
     }));
   });
 
-  /* PR 3 · ecosistema holístico: cada conteo agregado se pide por separado. */
+  /* PR 3 + PR 4 · ecosistema holístico: cada conteo agregado se pide por separado. */
   const holistica = await safeBlock("ecosistema holístico", async (): Promise<HolisticaReporte> => {
-    const [reservas, casasActivas, solicitudesPendientes, matchesMutuos, perfilesVisibles] = await Promise.all([
+    const [
+      reservas,
+      casasActivas,
+      solicitudesPendientes,
+      matchesMutuos,
+      perfilesVisibles,
+      mensajes,
+      conversacionesActivas,
+      conversacionesBloqueadas,
+      reportesPendientes,
+    ] = await Promise.all([
       ensure(delegateDb.experienceReservation, "reservas de experiencias").count(),
       ensure(delegateDb.holisticHouse, "casas holísticas").count({ where: { status: "ACTIVE" } }),
       ensure(delegateDb.houseProfessionalApplication, "solicitudes de casa").count({ where: { status: "PENDING" } }),
       ensure(delegateDb.matchInterest, "intereses de match").count({ where: { status: "MUTUAL" } }),
       ensure(delegateDb.holisticMatchProfile, "perfiles holísticos").count({ where: { isDiscoverable: true } }),
+      ensure(delegateDb.matchMessage, "mensajes de match").count({ where: { status: "PUBLISHED" } }),
+      ensure(delegateDb.matchConversation, "conversaciones de match").count({ where: { status: "ACTIVE" } }),
+      ensure(delegateDb.matchConversation, "conversaciones bloqueadas").count({ where: { status: "BLOCKED" } }),
+      ensure(delegateDb.matchReport, "reportes de conversación").count({ where: { status: "PENDING" } }),
     ]);
-    return { reservas, casasActivas, solicitudesPendientes, matchesMutuos, perfilesVisibles };
+    return {
+      reservas,
+      casasActivas,
+      solicitudesPendientes,
+      matchesMutuos,
+      perfilesVisibles,
+      mensajes,
+      conversacionesActivas,
+      conversacionesBloqueadas,
+      reportesPendientes,
+    };
   });
 
   return { members, posts, reports, waitlist, courses, cozy, audit, holistica };

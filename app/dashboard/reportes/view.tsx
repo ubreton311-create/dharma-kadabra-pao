@@ -290,6 +290,9 @@ export default async function ReportesDashboardPage() {
             <ul>
               <Row label="Matches mutuos" value={metric(report.holistica?.matchesMutuos ?? null)} />
               <Row label="Perfiles visibles (opt-in)" value={metric(report.holistica?.perfilesVisibles ?? null)} />
+              <Row label="Mensajes conscientes publicados" value={metric(report.holistica?.mensajes ?? null)} />
+              <Row label="Conversaciones activas / bloqueadas" value={report.holistica ? `${report.holistica.conversacionesActivas} / ${report.holistica.conversacionesBloqueadas}` : "—"} />
+              <Row label="Reportes de conversación pendientes" value={metric(report.holistica?.reportesPendientes ?? null)} />
               <li className="pt-2 text-[11px] leading-relaxed text-dk-humo">
                 Desglose por intención y ciudad en{" "}
                 <Link href="/dashboard/red-holistica" className="font-semibold text-dk-oro-tinta underline underline-offset-4 hover:no-underline">

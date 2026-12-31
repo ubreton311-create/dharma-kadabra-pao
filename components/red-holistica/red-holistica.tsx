@@ -15,6 +15,7 @@
  * hub muestra cupos y fechas de verdad; sin base conserva las semillas.
  */
 import type { CasaPublica, ExperienciaPublica } from "../../lib/holistica/ecosistema";
+import type { ProfesionalPublico } from "../../lib/holistica/directorio";
 import { ciudadesBase, type Ciudad } from "./landing-data";
 import { CasasYExperiencias } from "./casas-experiencias";
 import { Constelacion } from "./constelacion";
@@ -45,6 +46,8 @@ export type RedHolisticaProps = {
   datosReales?: boolean;
   /** PR 3: primera lectura real del mazo, pintada en el servidor. */
   mazoInicial?: import("../../lib/holistica/match-servidor").MazoMatch;
+  /** PR 4: profesionales y casas APPROVED reales para #profesionales. */
+  profesionales?: ProfesionalPublico[];
   conNav?: boolean;
   conFooter?: boolean;
 };
@@ -56,6 +59,7 @@ export default function RedHolistica({
   experiencias = [],
   datosReales = false,
   mazoInicial,
+  profesionales = [],
   conNav = true,
   conFooter = true,
 }: RedHolisticaProps) {
@@ -74,12 +78,17 @@ export default function RedHolistica({
           <Manifiesto />
           <MatchDemo conteos={conteos} mazoInicial={mazoInicial} />
           <MapaExpansion ciudades={ciudades} conteos={conteos} />
-          <CasasYExperiencias experiencias={experiencias} datosReales={datosReales} />
+          <CasasYExperiencias experiencias={experiencias} datosReales={datosReales} casas={casas} />
           <Circulos />
-          <Constelacion casas={casas} experiencias={experiencias} datosReales={datosReales} />
+          <Constelacion
+            casas={casas}
+            experiencias={experiencias}
+            datosReales={datosReales}
+            profesionales={profesionales}
+          />
           <CozyComunidad />
           <Academia />
-          <UnirseComoCasa />
+          <UnirseComoCasa datosReales={datosReales} profesionales={profesionales} />
           <ListaEspera />
           <Faq />
           <Cierre />

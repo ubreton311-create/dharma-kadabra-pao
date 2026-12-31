@@ -77,8 +77,8 @@ export function DashboardSidebar({
               {section.title}
             </h2>
             <ul className="space-y-0.5">
-              {section.items.map(({ label, href, icon: Icon, public: esPublico, anchors }) => {
-                const active = isNavItemActive(pathname, href);
+              {section.items.map(({ label, href, icon: Icon, public: esPublico, anchors, matchPaths }) => {
+                const active = isNavItemActive(pathname, href, matchPaths);
                 const className = `group relative flex items-center gap-3 rounded-2xl px-3 py-2 text-[13px] transition-colors ${
                   active
                     ? "bg-gradient-to-r from-[#d6b377] to-dk-oro font-semibold text-dk-cafe shadow-[0_12px_24px_-18px_rgba(150,105,40,.9)]"
@@ -118,18 +118,29 @@ export function DashboardSidebar({
                     )}
                     {anchors?.length ? (
                       <ul className="mt-1 space-y-0.5 border-l border-dk-oro/35 pl-3 ml-4" aria-label={`Secciones de ${label}`}>
-                        {anchors.map((ancla) => (
-                          <li key={ancla.href}>
-                            <a
-                              href={ancla.href}
-                              onClick={onClose}
-                              className="flex items-center gap-2 rounded-xl px-2 py-1.5 text-[11px] text-dk-humo transition hover:bg-dk-arena/70 hover:text-dk-oro-tinta"
-                            >
+                        {anchors.map((ancla) => {
+                          const contenidoAncla = (
+                            <>
                               <span aria-hidden="true" className="size-1 shrink-0 rounded-full bg-dk-oro" />
                               <span className="truncate">{ancla.label}</span>
-                            </a>
-                          </li>
-                        ))}
+                            </>
+                          );
+                          const claseAncla =
+                            "flex items-center gap-2 rounded-xl px-2 py-1.5 text-[11px] text-dk-humo transition hover:bg-dk-arena/70 hover:text-dk-oro-tinta";
+                          return (
+                            <li key={ancla.href}>
+                              {ancla.internal ? (
+                                <Link href={ancla.href} onClick={onClose} className={claseAncla}>
+                                  {contenidoAncla}
+                                </Link>
+                              ) : (
+                                <a href={ancla.href} onClick={onClose} className={claseAncla}>
+                                  {contenidoAncla}
+                                </a>
+                              )}
+                            </li>
+                          );
+                        })}
                       </ul>
                     ) : null}
                   </li>

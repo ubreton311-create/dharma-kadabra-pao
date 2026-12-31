@@ -14,6 +14,7 @@
 import { z } from "zod";
 import { normalizar, type Region } from "../../components/red-holistica/landing-data";
 import { claveCiudad } from "./waitlist";
+import type { NotificacionDb } from "./notifications";
 
 export const FUENTE_RESERVA = "red-holistica";
 export const FUENTE_ESPERA_CASA = "red-holistica-casa";
@@ -211,6 +212,9 @@ export type CasaPublica = {
   esDemo: boolean;
   practicas: string[];
   necesidades: string[];
+  /** PR 4 · agenda y enlace de reserva opcionales (aditivo). */
+  bookingUrl?: string | null;
+  schedule?: unknown;
 };
 
 export type ExperienciaPublica = {
@@ -280,6 +284,8 @@ export function aCasaPublica(fila: FilaCasa): CasaPublica {
     esDemo: Boolean(fila.isDemo),
     practicas: lista(fila.practices),
     necesidades: lista(fila.needs),
+    bookingUrl: (fila as Record<string, unknown>).bookingUrl == null ? null : String((fila as Record<string, unknown>).bookingUrl),
+    schedule: (fila as Record<string, unknown>).schedule,
   };
 }
 
@@ -930,6 +936,20 @@ export async function ejecutarAccionAdmin(
           where: { id: accion.id },
           data: { status: estado, notes: `${String(actual.notes ?? "")}${nota}`.slice(0, 240) },
         });
+        if (typeof actual.customerId === "string" && actual.customerId) {
+          /* Import diferido: `notifications` arrastra `community/email` →
+             `community/db` → `prisma`, que nunca debe cargar en el import-path. */
+          const { crearNotificacionHolistica } = await import("./notifications");
+          await crearNotificacionHolistica(db as unknown as NotificacionDb, {
+            customerId: actual.customerId,
+            email: typeof actual.guestEmail === "string" ? actual.guestEmail : null,
+            kind: accion.accion === "confirmar" ? "RESERVATION_CONFIRMED" : "RESERVATION_CANCELLED",
+            title: accion.accion === "confirmar" ? "Tu reserva fue confirmada" : "Tu reserva fue cancelada",
+            body: `Folio ${actual.folio}. ${accion.motivo ? `Motivo: ${accion.motivo}` : "Consulta los detalles en el hub de la red."}`,
+            targetUrl: "/red-holistica#casas",
+            idempotencyKey: `holistica:reserva:${actual.id}:${estado}`,
+          });
+        }
         return { ok: true, ...base, dato };
       }
       case "solicitud": {
@@ -940,6 +960,19 @@ export async function ejecutarAccionAdmin(
           where: { id: accion.id },
           data: { status: estado, reviewNote: accion.motivo, reviewedBy: principal.id || principal.email, reviewedAt: ahora },
         });
+        if (typeof actual.customerId === "string" && actual.customerId) {
+          /* Import diferido (misma razón que en «reserva»). */
+          const { crearNotificacionHolistica } = await import("./notifications");
+          await crearNotificacionHolistica(db as unknown as NotificacionDb, {
+            customerId: actual.customerId,
+            email: typeof actual.contactEmail === "string" ? actual.contactEmail : null,
+            kind: accion.accion === "aprobar" ? "HOUSE_APPLICATION_APPROVED" : "HOUSE_APPLICATION_REJECTED",
+            title: accion.accion === "aprobar" ? "Tu solicitud fue aprobada" : "Tu solicitud no fue aprobada",
+            body: `${actual.name} · ${accion.motivo || "Revisa los detalles en tu cuenta."}`,
+            targetUrl: "/red-holistica#profesionales",
+            idempotencyKey: `holistica:solicitud:${actual.id}:${estado}`,
+          });
+        }
         return { ok: true, ...base, dato };
       }
       case "cupos": {

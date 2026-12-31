@@ -95,7 +95,7 @@ export default async function DashboardRouter({
     case "pos":
       return <PosPage />;
     case "red-holistica":
-      return <RedHolisticaPanelPage />;
+      return <RedHolisticaPanelPage searchParams={searchParams} />;
     case "redes":
       return <RedesPage />;
     case "reportes":

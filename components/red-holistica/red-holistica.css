@@ -3731,6 +3731,24 @@
   color: var(--bronze);
 }
 
+/* PR 4: casas ACTIVE con agenda dentro de #casas */
+.rh-casas-activas {
+  margin-top: 26px;
+}
+.rh-casas-activas .rh-pro-list li {
+  background: rgba(196, 154, 90, 0.08);
+}
+.rh-casas-activas .rh-pro-list b {
+  color: var(--ink);
+}
+.rh-casas-activas .rh-pro-list small {
+  color: rgba(26, 24, 20, 0.72);
+}
+.rh-casas-activas .rh-enlace {
+  margin-top: 6px;
+  display: inline-flex;
+}
+
 /* Únete como Casa Holística o Profesional */
 .rh-sub-t-claro {
   margin-top: 26px;

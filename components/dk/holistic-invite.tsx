@@ -51,7 +51,7 @@ export function HolisticInvite() {
           href="/red-holistica"
           className="group inline-flex shrink-0 items-center gap-2 self-start rounded-full border border-dk-oro-tinta/40 px-5 py-3 text-[11px] font-semibold uppercase tracking-[.16em] text-dk-oro-tinta transition-colors hover:border-dk-oro-tinta hover:bg-dk-oro-tinta hover:text-dk-crema sm:self-auto"
         >
-          Descubrir la red
+          Red Holística · Descubrir
           <svg
             viewBox="0 0 24 24"
             width="15"

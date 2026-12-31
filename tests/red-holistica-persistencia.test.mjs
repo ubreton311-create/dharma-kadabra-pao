@@ -736,8 +736,9 @@ test("la UI pública consume la BD real y mantiene semillas honestas", () => {
   assert.ok(pagina.includes("leerDatosHub"));
   assert.ok(pagina.includes("datosReales={datos.disponible}"));
   const root = leer("components/red-holistica/red-holistica.tsx");
-  assert.ok(root.includes("<CasasYExperiencias experiencias={experiencias} datosReales={datosReales} />"));
-  assert.ok(root.includes("<Constelacion casas={casas} experiencias={experiencias} datosReales={datosReales} />"));
+  /* PR 4: el hub pasa también casas ACTIVE y profesionales APPROVED reales. */
+  assert.ok(root.includes("<CasasYExperiencias experiencias={experiencias} datosReales={datosReales} casas={casas} />"));
+  assert.ok(root.includes("profesionales={profesionales}"));
   const casas = leer("components/red-holistica/casas-experiencias.tsx");
   assert.ok(casas.includes("/api/holistica/reservas"));
   assert.ok(casas.includes("wantsCopa"));

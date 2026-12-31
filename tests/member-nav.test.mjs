@@ -30,11 +30,13 @@ const {
   pathMatchesSection,
 } = await import("../lib/member/nav.ts");
 
-test("el menú declara las ocho secciones en orden", () => {
+test("el menú declara las secciones en orden", () => {
   assert.deepEqual(
     MEMBER_NAV.map((item) => item.id),
     [
       "inicio",
+      "red-holistica",
+      "conversaciones",
       "comunidad",
       "circulos",
       "cozy",
@@ -46,13 +48,28 @@ test("el menú declara las ocho secciones en orden", () => {
   );
 });
 
-test("todas las rutas cuelgan de /mi-cuenta y no se repiten", () => {
+test("Red Holística y Conversaciones conscientes preceden a Comunidad", () => {
+  const ids = MEMBER_NAV.map((item) => item.id);
+  assert.equal(ids.indexOf("inicio"), 0);
+  assert.equal(ids.indexOf("red-holistica"), ids.indexOf("inicio") + 1);
+  assert.ok(ids.indexOf("conversaciones") < ids.indexOf("comunidad"));
+  assert.ok(ids.indexOf("red-holistica") < ids.indexOf("conversaciones"));
+});
+
+test("todas las rutas viven en /mi-cuenta salvo el enlace público a la Red Holística", () => {
   const hrefs = MEMBER_NAV.map((item) => item.href);
   assert.equal(new Set(hrefs).size, hrefs.length);
   for (const href of hrefs) {
-    assert.ok(href === MEMBER_HOME_PATH || href.startsWith(`${MEMBER_HOME_PATH}/`), href);
+    assert.ok(
+      href === MEMBER_HOME_PATH ||
+        href.startsWith(`${MEMBER_HOME_PATH}/`) ||
+        href === "/red-holistica",
+      href,
+    );
   }
   assert.equal(memberNavItem("inicio").href, MEMBER_HOME_PATH);
+  assert.equal(memberNavItem("red-holistica").href, "/red-holistica");
+  assert.equal(memberNavItem("conversaciones").href, "/mi-cuenta/conversaciones");
 });
 
 test("cada entrada tiene etiqueta, descripción e icono", () => {
@@ -69,6 +86,18 @@ test("la portada solo se activa en /mi-cuenta", () => {
   assert.equal(memberSectionFor("/mi-cuenta?pago=ok"), "inicio");
   assert.equal(memberSectionFor("/mi-cuenta/comunidad"), "comunidad");
   assert.equal(memberSectionFor("/mi-cuenta/cozy"), "cozy");
+});
+
+test("Conversaciones conscientes activa su sección, con query incluida", () => {
+  assert.equal(memberSectionFor("/mi-cuenta/conversaciones"), "conversaciones");
+  assert.equal(memberSectionFor("/mi-cuenta/conversaciones?c=abc123"), "conversaciones");
+  assert.equal(memberSectionFor("/mi-cuenta/conversaciones/abc123"), "conversaciones");
+  assert.equal(isMemberSectionActive("/mi-cuenta/conversaciones?c=abc123", "conversaciones"), true);
+});
+
+test("Red Holística activa su entrada desde la ruta pública", () => {
+  assert.equal(memberSectionFor("/red-holistica"), "red-holistica");
+  assert.equal(isMemberSectionActive("/red-holistica", "conversaciones"), false);
 });
 
 test("una ruta hija mantiene activa su sección", () => {
@@ -100,6 +129,10 @@ test("las migas no repiten la portada", () => {
   assert.deepEqual(memberBreadcrumb("/mi-cuenta/comunidad/circulos").map((item) => item.id), [
     "inicio",
     "circulos",
+  ]);
+  assert.deepEqual(memberBreadcrumb("/mi-cuenta/conversaciones?c=abc123").map((item) => item.id), [
+    "inicio",
+    "conversaciones",
   ]);
 });
 

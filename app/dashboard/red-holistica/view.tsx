@@ -20,7 +20,11 @@ import { isRouteAllowedForRole } from "../../../lib/rbac-config";
 
 export const dynamic = "force-dynamic";
 
-export default async function RedHolisticaPanelPage() {
+export default async function RedHolisticaPanelPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const staff = await getStaffPrincipal();
   if (!staff) redirect("/login?callbackUrl=/dashboard/red-holistica");
   if (
@@ -45,6 +49,14 @@ export default async function RedHolisticaPanelPage() {
   const vista = aPanelVista(panel, mapaConteos);
   const pendientes = vista.solicitudes.filter((s) => s.status === "PENDING").length;
   const porConfirmar = vista.reservas.filter((r) => r.status === "PENDING").length;
+  /* PR 4: los accesos directos del sidebar (…?tab=seguridad) preselección su pestaña. */
+  const params = await searchParams;
+  const tabCrudo = Array.isArray(params.tab) ? params.tab[0] : params.tab;
+  const tabInicial = ["nodos", "casas", "experiencias", "solicitudes", "reservas", "match", "seguridad"].includes(
+    tabCrudo ?? "",
+  )
+    ? (tabCrudo as "nodos" | "casas" | "experiencias" | "solicitudes" | "reservas" | "match" | "seguridad")
+    : "nodos";
 
   return (
     <div className="mx-auto max-w-7xl space-y-7">
@@ -89,7 +101,7 @@ export default async function RedHolisticaPanelPage() {
       </StatGrid>
 
       <section aria-label="Panel del ecosistema" className="min-w-0">
-        <RedHolisticaPanel panel={vista} rol={staff.role} match={match} />
+        <RedHolisticaPanel panel={vista} rol={staff.role} match={match} tabInicial={tabInicial} />
       </section>
 
       <p className="flex items-start gap-2 rounded-[22px] border border-dk-linea bg-white/60 px-5 py-4 text-[12px] leading-relaxed text-dk-humo">
