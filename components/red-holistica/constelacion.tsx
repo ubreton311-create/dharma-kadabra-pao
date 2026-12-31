@@ -10,6 +10,8 @@
  */
 import { useMemo, useState } from "react";
 import type { CasaPublica, ExperienciaPublica } from "../../lib/holistica/ecosistema";
+import type { ProfesionalPublico } from "../../lib/holistica/directorio";
+import { etiquetaKind } from "../../lib/holistica/agenda";
 import {
   casasSemilla,
   coincideTexto,
@@ -39,31 +41,38 @@ type Resultado = {
   detalle: string;
   destino: string;
   etiquetas: string[];
+  /** PR 4: `true` cuando el destino es un bookingUrl externo publicado. */
+  externo?: boolean;
 };
 
 export function Constelacion({
   casas = [],
   experiencias = [],
   datosReales = false,
+  profesionales = [],
 }: {
   /** Casas ACTIVE y experiencias PUBLICadas leídas de Postgres. */
   casas?: CasaPublica[];
   experiencias?: ExperienciaPublica[];
   datosReales?: boolean;
+  /** PR 4: perfiles APPROVED reales; sustituyen a las semillas de #profesionales. */
+  profesionales?: ProfesionalPublico[];
 }) {
   const c = copyEcosistema.constelacion;
   const [consulta, setConsulta] = useState("");
   const [ciudadFiltro, setCiudadFiltro] = useState("todas");
   const [activo, setActivo] = useState<string | null>(null);
 
-  const hayReales = datosReales && (casas.length > 0 || experiencias.length > 0);
+  const hayProfesionales = profesionales.length > 0;
+  const hayReales =
+    (datosReales && (casas.length > 0 || experiencias.length > 0)) || hayProfesionales;
   const ciudades = useMemo(
     () => Array.from(new Set([
       ...(hayReales
-        ? [...casas.map((x) => x.ciudad), ...experiencias.map((x) => x.ciudad)]
+        ? [...casas.map((x) => x.ciudad), ...experiencias.map((x) => x.ciudad), ...profesionales.map((x) => x.city)]
         : [...casasSemilla.map((x) => x.ciudad), ...profesionalesSemilla.map((x) => x.ciudad)]),
     ])).sort(),
-    [hayReales, casas, experiencias],
+    [hayReales, casas, experiencias, profesionales],
   );
 
   const Practicas = nodosConstelacion.filter((n) => n.categoria === "practica");
@@ -106,6 +115,26 @@ export function Constelacion({
             destino: "#casas",
             etiquetas: [...exp.practicas, ...exp.necesidades],
           });
+        }
+      }
+      /* PR 4: profesionales y casas APPROVED reales de la constelación. */
+      if (hayProfesionales) {
+        for (const pro of profesionales) {
+          if (!enCiudad(pro.city)) continue;
+          const etiquetas = [...pro.practices, pro.focus, pro.kind, pro.name, pro.description];
+          if (coincideTexto(etiquetas, termino)) {
+            const lugar = [pro.city, pro.stateRegion].filter(Boolean).join(", ");
+            out.push({
+              id: pro.id,
+              tipo: "profesional",
+              titulo: pro.name,
+              lugar: `${lugar}${pro.country ? `, ${pro.country}` : ""}`,
+              detalle: `${copyEcosistema.casas.real} · ${etiquetaKind(pro.kind)}${pro.focus ? ` · ${pro.focus}` : ""}`,
+              destino: pro.bookingUrl ?? "#profesionales",
+              externo: Boolean(pro.bookingUrl),
+              etiquetas: pro.practices,
+            });
+          }
         }
       }
       return out;
@@ -160,7 +189,7 @@ export function Constelacion({
       }
     }
     return out;
-  }, [ciudadFiltro, termino, hayReales, casas, experiencias]);
+  }, [ciudadFiltro, termino, hayReales, hayProfesionales, casas, experiencias, profesionales]);
 
   const tipoLabel = { casa: c.tipoCasa, circulo: c.tipoCirculo, profesional: c.tipoProfesional };
 
@@ -283,8 +312,12 @@ export function Constelacion({
                         <span key={et}>{et}</span>
                       ))}
                     </div>
-                    <a href={r.destino} className="rh-enlace">
-                      {copyEcosistema.cargas.verCasa}
+                    <a
+                      href={r.destino}
+                      className="rh-enlace"
+                      {...(r.externo ? { target: "_blank", rel: "noreferrer noopener" } : {})}
+                    >
+                      {r.externo ? "Agendar" : tipoLabel[r.tipo] === tipoLabel.profesional ? "Solicitar acompañamiento" : copyEcosistema.cargas.verCasa}
                       <Flecha />
                     </a>
                   </article>

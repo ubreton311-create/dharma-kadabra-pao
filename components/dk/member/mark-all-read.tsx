@@ -13,7 +13,7 @@ import { useRouter } from "next/navigation";
 import { CheckCheck } from "lucide-react";
 import { communityApi } from "@/lib/api-client";
 
-export function MarkAllRead() {
+export function MarkAllRead({ holistic = false }: { holistic?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -22,6 +22,11 @@ export function MarkAllRead() {
     setBusy(true);
     setError(null);
     const result = await communityApi.markNotificationsRead();
+    if (holistic) {
+      try {
+        await fetch("/api/holistica/notificaciones", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: "{}" });
+      } catch { /* el aviso de la red queda sin leer; se reintenta en el próximo clic */ }
+    }
     setBusy(false);
     if (result.ok) {
       router.refresh();

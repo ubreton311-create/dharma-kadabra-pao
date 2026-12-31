@@ -24,6 +24,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
+import { useRouter } from "next/navigation";
 import {
   claveConteo,
   ciudadesBase,
@@ -109,6 +110,7 @@ const FORMULARIO_VACIO: Formulario = {
 };
 
 export function MatchDemo({ conteos, mazoInicial }: { conteos?: Record<string, number>; mazoInicial?: MazoMatch }) {
+  const router = useRouter();
   const c = copy.como;
   const reduce = useMovimientoReducido();
   const { intencion, elegirIntencion, ciudad: ciudadSeleccion } = useSeleccion();
@@ -347,6 +349,29 @@ export function MatchDemo({ conteos, mazoInicial }: { conteos?: Record<string, n
   };
 
   /** El match consciente lleva a la pestaña de círculos de la comunidad. */
+  /** PR 4: abre la conversación solo si el servidor confirma el MUTUAL. */
+  async function enviarMensaje(perfilId: string, intention: string) {
+    setMensaje("Abriendo tu conversación consciente…");
+    try {
+      const respuesta = await fetch("/api/holistica/match/conversaciones", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ toProfileId: perfilId, intention }),
+      });
+      const datos = (await respuesta.json().catch(() => ({}))) as { ok?: boolean; conversacionId?: string; error?: string };
+      if (respuesta.status === 401) {
+        router.push("/mi-cuenta?callbackUrl=%2Fmi-cuenta%2Fconversaciones");
+        return;
+      }
+      if (!respuesta.ok || !datos.ok || !datos.conversacionId) {
+        throw new Error(datos.error ?? "No pudimos abrir la conversación.");
+      }
+      router.push(`/mi-cuenta/conversaciones?c=${encodeURIComponent(datos.conversacionId)}`);
+    } catch (error) {
+      setMensaje(error instanceof Error ? error.message : "No pudimos abrir la conversación.");
+    }
+  }
+
   function irACirculos() {
     setMutuo(null);
     window.dispatchEvent(new CustomEvent("rh:tab", { detail: "circulos" }));
@@ -528,6 +553,13 @@ export function MatchDemo({ conteos, mazoInicial }: { conteos?: Record<string, n
                   <li key={`${m.perfilId}-${m.intention}`}>
                     <b className="rh-serif">Match consciente · {m.displayName}</b>
                     <span>{m.ciudad || "Ciudad no compartida"} · {copy.intenciones[m.intention as Intencion]?.t ?? m.intention}</span>
+                    <button
+                      type="button"
+                      className="rh-enlace"
+                      onClick={() => void enviarMensaje(m.perfilId, m.intention)}
+                    >
+                      Enviar mensaje <Flecha />
+                    </button>
                     <a className="rh-enlace" href={m.destino}>Ver círculo / experiencia de su ciudad <Flecha /></a>
                   </li>
                 ))}
@@ -635,6 +667,13 @@ export function MatchDemo({ conteos, mazoInicial }: { conteos?: Record<string, n
                   <div className="rh-botones rh-botones-mutuo">
                     <button type="button" className="rh-btn rh-btn-sm" onClick={irACirculos}>
                       {c.mutuoCta}
+                    </button>
+                    <button
+                      type="button"
+                      className="rh-btn rh-btn-sm rh-btn-linea"
+                      onClick={() => void enviarMensaje(mutuo.perfil.id, intencion)}
+                    >
+                      Enviar mensaje
                     </button>
                     <a className="rh-btn rh-btn-sm rh-btn-linea" href={mutuo.destino}>
                       Ver experiencias de su ciudad

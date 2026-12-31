@@ -17,6 +17,8 @@
 
 export type MemberSectionId =
   | "inicio"
+  | "red-holistica"
+  | "conversaciones"
   | "comunidad"
   | "circulos"
   | "cozy"
@@ -28,6 +30,8 @@ export type MemberSectionId =
 /** Nombre del icono lucide que usa el shell (se resuelve en el cliente). */
 export type MemberNavIcon =
   | "home"
+  | "compass"
+  | "messages"
   | "users"
   | "moon"
   | "sparkles"
@@ -60,6 +64,20 @@ export const MEMBER_NAV: readonly MemberNavItem[] = [
     href: MEMBER_HOME_PATH,
     description: "Tu resumen: membresía, próxima sesión y accesos.",
     icon: "home",
+  },
+  {
+    id: "red-holistica",
+    label: "Red Holística",
+    href: "/red-holistica",
+    description: "Conexiones conscientes, casas y experiencias por intención.",
+    icon: "compass",
+  },
+  {
+    id: "conversaciones",
+    label: "Conversaciones conscientes",
+    href: "/mi-cuenta/conversaciones",
+    description: "Tu bandeja y chat privado tras un Match consciente.",
+    icon: "messages",
   },
   {
     id: "comunidad",

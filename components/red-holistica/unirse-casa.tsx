@@ -13,11 +13,21 @@
  * («Proponer casa holística en [Ciudad]»).
  */
 import { useState, type FormEvent } from "react";
+import type { ProfesionalPublico } from "../../lib/holistica/directorio";
+import { etiquetaKind } from "../../lib/holistica/agenda";
 import { casasSemilla, copyEcosistema, profesionalesSemilla } from "./ecosistema-data";
 import { zonas } from "./landing-data";
 import { useSeleccion } from "./seleccion";
 
-export function UnirseComoCasa() {
+export function UnirseComoCasa({
+  datosReales = false,
+  profesionales = [],
+}: {
+  /** PR 4: `true` solo cuando la lectura de Postgres fue real. */
+  datosReales?: boolean;
+  /** Profesionales/casas APPROVED reales; con datos, sustituyen a las semillas. */
+  profesionales?: ProfesionalPublico[];
+}) {
   const c = copyEcosistema.unirse;
   const { ciudad } = useSeleccion();
   const [estado, setEstado] = useState<"idle" | "enviando" | "ok" | "temporal" | "duplicado" | "error">("idle");
@@ -75,19 +85,38 @@ export function UnirseComoCasa() {
           <p className="rh-parrafo-c">{c.sub}</p>
 
           <h3 className="rh-serif rh-sub-t rh-sub-t-claro">{c.semillaT}</h3>
-          <ul className="rh-pro-list">
-            {[...casasSemilla.slice(0, 3), ...profesionalesSemilla.slice(1, 3)].map((item) => (
-              <li key={item.id}>
-                <span className="rh-tag rh-tag-claro">{copyEcosistema.casas.semilla}</span>
-                <b className="rh-serif">{"casa" in item ? item.casa : item.nombre}</b>
-                <small>
-                  {"casa" in item
-                    ? `${item.ciudad}, ${item.pais} · ${item.anfitriona}`
-                    : `${item.ciudad}, ${item.pais} · ${item.rol}`}
-                </small>
-              </li>
-            ))}
-          </ul>
+          {/* PR 4: con perfiles APPROVED reales la lista muestra la red viva;
+              las semillas «Ejemplo / Semilla» solo quedan sin datos. */}
+          {datosReales && profesionales.length > 0 ? (
+            <ul className="rh-pro-list">
+              {profesionales.slice(0, 4).map((pro) => (
+                <li key={pro.id}>
+                  <span className="rh-tag rh-tag-claro">Verificada</span>
+                  <b className="rh-serif">{pro.name}</b>
+                  <small>
+                    {[pro.city, pro.country].filter(Boolean).join(", ") || "Ciudad por confirmar"}
+                    {" · "}
+                    {etiquetaKind(pro.kind)}
+                    {pro.focus ? ` · ${pro.focus}` : ""}
+                  </small>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <ul className="rh-pro-list">
+              {[...casasSemilla.slice(0, 3), ...profesionalesSemilla.slice(1, 3)].map((item) => (
+                <li key={item.id}>
+                  <span className="rh-tag rh-tag-claro">{copyEcosistema.casas.semilla}</span>
+                  <b className="rh-serif">{"casa" in item ? item.casa : item.nombre}</b>
+                  <small>
+                    {"casa" in item
+                      ? `${item.ciudad}, ${item.pais} · ${item.anfitriona}`
+                      : `${item.ciudad}, ${item.pais} · ${item.rol}`}
+                  </small>
+                </li>
+              ))}
+            </ul>
+          )}
           <p className="rh-pro-nota">{c.nota}</p>
         </div>
 

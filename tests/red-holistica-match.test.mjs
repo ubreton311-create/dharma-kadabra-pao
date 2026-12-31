@@ -592,16 +592,22 @@ test("el reporte incluye el bloque holístico con conteos reales y degradación"
     experienceReservation: contador(3), holisticHouse: contador(2),
     houseProfessionalApplication: contador(1), matchInterest: contador(5),
     holisticMatchProfile: contador(4),
+    /* PR 4: mensajería consciente, solo conteos agregados. */
+    matchMessage: contador(7), matchConversation: contador(6),
+    matchReport: contador(2),
   };
   const reporte = await loadDashboardReport(new Date("2026-01-01T00:00:00Z"), db);
   assert.deepEqual(reporte.holistica, {
     reservas: 3, casasActivas: 2, solicitudesPendientes: 1, matchesMutuos: 5, perfilesVisibles: 4,
+    mensajes: 7, conversacionesActivas: 6, conversacionesBloqueadas: 6, reportesPendientes: 2,
   });
   const vista = leer("app/dashboard/reportes/view.tsx");
   assert.match(vista, /Reservas de experiencias/);
   assert.match(vista, /Casas activas/);
   assert.match(vista, /Solicitudes pendientes/);
   assert.match(vista, /Matches mutuos/);
+  assert.match(vista, /Mensajes conscientes publicados/);
+  assert.match(vista, /Reportes de conversación pendientes/);
   assert.match(vista, /blocks.length/);
 });
 

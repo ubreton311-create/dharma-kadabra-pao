@@ -87,6 +87,11 @@ import * as matchPerfil from "../holistica/match/perfil/handler";
 import * as matchIntereses from "../holistica/match/intereses/handler";
 import * as matchAdmin from "../holistica/match/admin/handler";
 import * as matchCozy from "../holistica/match/cozy/handler";
+import * as matchConversaciones from "../holistica/match/conversaciones/handler";
+import * as matchMensajes from "../holistica/match/conversaciones/[id]/mensajes/handler";
+import * as matchAcciones from "../holistica/match/conversaciones/[id]/acciones/handler";
+import * as holisticasNotificaciones from "../holistica/notificaciones/handler";
+import * as holisticasSeguridad from "../holistica/admin/seguridad/handler";
 import * as userById from "../users/[id]/handler";
 
 export const dynamic = "force-dynamic";
@@ -235,6 +240,12 @@ const routeHandlers: Record<string, HandlerGroup> = {
   "holistica/match/intereses": { GET: matchIntereses.GET, POST: matchIntereses.POST },
   "holistica/match/admin": { GET: matchAdmin.GET, PATCH: matchAdmin.PATCH },
   "holistica/match/cozy": { GET: matchCozy.GET },
+  // PR 4 · mensajería consciente, avisos propios y cola de seguridad.
+  "holistica/match/conversaciones": { GET: matchConversaciones.GET, POST: matchConversaciones.POST },
+  "holistica/match/conversaciones/[id]/mensajes": { GET: matchMensajes.GET, POST: matchMensajes.POST },
+  "holistica/match/conversaciones/[id]/acciones": { POST: matchAcciones.POST, PATCH: matchAcciones.PATCH },
+  "holistica/notificaciones": { GET: holisticasNotificaciones.GET, PATCH: holisticasNotificaciones.PATCH },
+  "holistica/admin/seguridad": { GET: holisticasSeguridad.GET, PATCH: holisticasSeguridad.PATCH },
 };
 
 /**
@@ -336,7 +347,21 @@ function resolveCozyMemberEndpoint(path: string[]) {
   return null;
 }
 
+/** Rutas de mensajería consciente (`/api/holistica/match/conversaciones/...`). */
+function resolveHolisticaEndpoint(path: string[]) {
+  if (path[0] !== "holistica" || path[1] !== "match" || path[2] !== "conversaciones") return null;
+  if (path.length === 3) return { key: "holistica/match/conversaciones", params: undefined };
+  if (path.length === 5) {
+    const id = path[3];
+    if (path[4] === "mensajes") return { key: "holistica/match/conversaciones/[id]/mensajes", params: { id } };
+    if (path[4] === "acciones") return { key: "holistica/match/conversaciones/[id]/acciones", params: { id } };
+  }
+  return null;
+}
+
 function resolveEndpoint(path: string[]) {
+  const holistica = resolveHolisticaEndpoint(path);
+  if (holistica) return holistica;
   if (path[0] === "community") {
     return resolveCommunityEndpoint(path) ?? { key: path.join("/"), params: undefined };
   }

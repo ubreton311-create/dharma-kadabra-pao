@@ -130,6 +130,14 @@ model Customer {
   holisticMatchProfile      HolisticMatchProfile?
   matchInterestsFrom        MatchInterest[]             @relation("MatchInterestFrom")
   matchInterestsTo          MatchInterest[]             @relation("MatchInterestTo")
+  // PR 4 · Mensajería consciente (solo tras Match MUTUAL) y avisos de la red.
+  matchConversationsA           MatchConversation[]    @relation("MatchConversationA")
+  matchConversationsB           MatchConversation[]    @relation("MatchConversationB")
+  matchMessagesSent             MatchMessage[]         @relation("MatchMessageSender")
+  matchReportsFiled             MatchReport[]          @relation("MatchReportReporter")
+  matchReportsAgainst           MatchReport[]          @relation("MatchReportReported")
+  holisticNotificationsReceived HolisticNotification[] @relation("HolisticNotificationRecipient")
+  holisticNotificationsActed    HolisticNotification[] @relation("HolisticNotificationActor")
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 }
@@ -1151,6 +1159,9 @@ model HolisticHouse {
   isDemo       Boolean             @default(false)
   practices    String[]            @default([])
   needs        String[]            @default([])
+  // PR 4 · agenda y enlace de reserva opcionales (aditivo; `null`/`[]` = sin dato).
+  bookingUrl   String?
+  schedule     Json                @default("[]")
   createdAt    DateTime            @default(now())
   updatedAt    DateTime            @updatedAt
 
@@ -1232,6 +1243,11 @@ model HouseProfessionalApplication {
   description  String
   contactEmail String
   contactPhone String?
+  // PR 4 · perfil público aprobado: enfoque, prácticas y agenda (aditivo).
+  focus        String                   @default("")
+  practices    String[]                 @default([])
+  bookingUrl   String?
+  schedule     Json                     @default("[]")
   status       HouseApplicationStatus   @default(PENDING)
   reviewNote   String                   @default("")
   reviewedBy   String?
@@ -1309,4 +1325,109 @@ model MatchInterest {
   @@index([fromCustomerId, status])
   @@index([toCustomerId, status])
   @@index([intention, status])
+}
+
+
+// ==========================================================================
+// PR 4 · Mensajería consciente + notificaciones de la red + agenda (ADITIVO)
+// --------------------------------------------------------------------------
+// Solo se puede escribir entre dos `Customer` cuando existe un `MatchInterest`
+// en `MUTUAL` entre ambas. `CommunityNotification` y el digest del feed NO se
+// tocan: los avisos de la red viven en `HolisticNotification` y el correo usa
+// el `EmailOutbox` existente con `category = "holistica"`.
+// Tras fusionar ejecutar: npx prisma generate && npx prisma db push
+// ==========================================================================
+
+enum MatchConversationStatus {
+  ACTIVE
+  ARCHIVED
+  BLOCKED
+}
+
+enum HolisticNotificationKind {
+  MATCH_MUTUAL
+  NEW_MESSAGE
+  RESERVATION_CONFIRMED
+  RESERVATION_CANCELLED
+  HOUSE_APPLICATION_APPROVED
+  HOUSE_APPLICATION_REJECTED
+}
+
+/// Conversación entre dos clientas con Match MUTUAL. `matchKey` es la clave
+/// estable (participantes ordenados + intención) y evita conversaciones dobles.
+model MatchConversation {
+  id             String                  @id @default(cuid())
+  matchKey       String                  @unique
+  participantAId String
+  participantA   Customer                @relation("MatchConversationA", fields: [participantAId], references: [id], onDelete: Cascade)
+  participantBId String
+  participantB   Customer                @relation("MatchConversationB", fields: [participantBId], references: [id], onDelete: Cascade)
+  intention      String
+  status         MatchConversationStatus @default(ACTIVE)
+  lastMessageAt  DateTime?
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
+  messages       MatchMessage[]
+
+  @@unique([participantAId, participantBId, intention])
+  @@index([participantAId, updatedAt])
+  @@index([participantBId, updatedAt])
+}
+
+/// Mensaje de una conversación. `status` refleja el filtro previo reutilizado
+/// de la moderación: `PUBLISHED` (visible) u `HIDDEN` (PII/amenaza detectados).
+model MatchMessage {
+  id                String            @id @default(cuid())
+  conversationId    String
+  conversation      MatchConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderCustomerId  String
+  sender            Customer          @relation("MatchMessageSender", fields: [senderCustomerId], references: [id], onDelete: Cascade)
+  body              String
+  status            String            @default("PUBLISHED")
+  moderationSignals String[]          @default([])
+  readAt            DateTime?
+  createdAt         DateTime          @default(now())
+
+  @@index([conversationId, createdAt])
+  @@index([senderCustomerId, createdAt])
+}
+
+/// Reporte de una conversación o mensaje. No borra nada: queda en la cola de
+/// seguridad del panel para que una persona lo resuelva.
+model MatchReport {
+  id                 String   @id @default(cuid())
+  reporterId         String
+  reporter           Customer @relation("MatchReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  reportedCustomerId String
+  reportedCustomer   Customer @relation("MatchReportReported", fields: [reportedCustomerId], references: [id], onDelete: Cascade)
+  conversationId     String?
+  messageId          String?
+  reason             String
+  details            String   @default("")
+  status             String   @default("PENDING")
+  createdAt          DateTime @default(now())
+
+  @@index([status, createdAt])
+  @@index([reportedCustomerId])
+}
+
+/// Aviso interno de la red holística (match, mensaje, reserva o solicitud).
+/// Vive aparte de `CommunityNotification` para no mezclar el digest del feed.
+model HolisticNotification {
+  id             String                    @id @default(cuid())
+  customerId     String
+  customer       Customer                  @relation("HolisticNotificationRecipient", fields: [customerId], references: [id], onDelete: Cascade)
+  kind           HolisticNotificationKind
+  title          String
+  body           String                    @default("")
+  targetUrl      String?
+  actorId        String?
+  actor          Customer?                 @relation("HolisticNotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+  conversationId String?
+  readAt         DateTime?
+  emailedAt      DateTime?
+  createdAt      DateTime                  @default(now())
+
+  @@index([customerId, readAt, createdAt])
+  @@index([customerId, emailedAt])
 }

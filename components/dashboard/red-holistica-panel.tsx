@@ -1,14 +1,17 @@
 "use client";
 
 /**
- * Panel operativo de la Red Holística · dashboard (PR 2).
+ * Panel operativo de la Red Holística · dashboard (PR 2 · PR 4).
  *
- * Seis pestañas accesibles: Nodos/Ciudades, Casas, Experiencias, Solicitudes,
- * Reservas y Match / Perfiles (PR 3: métricas MUTUAL y moderación opt-in). Todo cambio va a `/api/holistica/admin` (guardia ADMIN/ENGINEER,
- * Zod en servidor) y refresca la ruta: no hay estado local que finja
- * persistencia. Los datos de contacto solo aparecen en esta superficie.
+ * Siete pestañas accesibles: Nodos/Ciudades, Casas, Experiencias, Solicitudes,
+ * Reservas y Match / Perfiles (PR 3: métricas MUTUAL y moderación opt-in), más
+ * Conversaciones / Seguridad (PR 4: reportes, bloqueos y mensajes publicados).
+ * Todo cambio va a `/api/holistica/admin` o `/api/holistica/admin/seguridad`
+ * (guardia ADMIN/ENGINEER, Zod en servidor) y refresca la ruta: no hay estado
+ * local que finja persistencia. Los datos de contacto solo aparecen en esta
+ * superficie; aquí nunca se leen mensajes privados.
  */
-import { useState, type FormEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import type { PanelVista } from "../../lib/holistica/panel-view";
 import type { PanelMatch } from "../../lib/holistica/match-servidor";
@@ -20,6 +23,7 @@ const TABS = [
   { id: "solicitudes", label: "Solicitudes" },
   { id: "reservas", label: "Reservas / Intenciones" },
   { id: "match", label: "Match / Perfiles" },
+  { id: "seguridad", label: "Conversaciones / Seguridad" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
@@ -39,6 +43,25 @@ function fecha(valor: string) {
     : new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", year: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Tijuana" }).format(d);
 }
 
+/** PR 4: respuesta de GET /api/holistica/admin/seguridad (solo agregados). */
+type SeguridadVista = {
+  ok?: boolean;
+  reportes?: Array<{
+    id: string;
+    reporterId: string;
+    reportedCustomerId: string;
+    conversationId: string | null;
+    messageId: string | null;
+    reason: string;
+    details: string;
+    status: string;
+    createdAt: string;
+  }>;
+  bloqueadas?: number;
+  activas?: number;
+  mensajesPublicados?: number;
+};
+
 function Campo({ etiqueta, nombre, children }: { etiqueta: string; nombre: string; children: React.ReactNode }) {
   return (
     <label className="grid gap-1.5">
@@ -49,11 +72,39 @@ function Campo({ etiqueta, nombre, children }: { etiqueta: string; nombre: strin
   );
 }
 
-export function RedHolisticaPanel({ panel, rol, match }: { panel: PanelVista; rol: string; match: PanelMatch }) {
+export function RedHolisticaPanel({
+  panel,
+  rol,
+  match,
+  tabInicial = "nodos",
+}: {
+  panel: PanelVista;
+  rol: string;
+  match: PanelMatch;
+  /** PR 4: pestaña preseleccionada desde el subacceso del sidebar (?tab=…). */
+  tabInicial?: TabId;
+}) {
   const router = useRouter();
-  const [tab, setTab] = useState<TabId>("nodos");
+  const [tab, setTab] = useState<TabId>(tabInicial);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [mensaje, setMensaje] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
+  const [seguridad, setSeguridad] = useState<SeguridadVista | null>(null);
+
+  /** PR 4: lectura de reportes/bloqueos; solo agregados, sin mensajes privados. */
+  const cargarSeguridad = useCallback(async () => {
+    try {
+      const res = await fetch("/api/holistica/admin/seguridad", { cache: "no-store" });
+      const datos = (await res.json().catch(() => null)) as SeguridadVista | null;
+      if (res.ok && datos?.ok) setSeguridad(datos);
+      else setSeguridad({ ok: false });
+    } catch {
+      setSeguridad({ ok: false });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (tab === "seguridad" && seguridad === null) void cargarSeguridad();
+  }, [tab, seguridad, cargarSeguridad]);
 
   async function enviar(cuerpo: Record<string, unknown>, clave: string) {
     setOcupado(clave);
@@ -91,6 +142,29 @@ export function RedHolisticaPanel({ panel, rol, match }: { panel: PanelVista; ro
       router.refresh();
     } catch (error) {
       setMensaje({ tipo: "error", texto: error instanceof Error ? error.message : "No pudimos completar la acción." });
+    } finally {
+      setOcupado(null);
+    }
+  }
+
+  /** PR 4: resolver o descartar un reporte de conversación (ADMIN/ENGINEER). */
+  async function resolverReporte(id: string, status: "RESOLVED" | "DISMISSED") {
+    const clave = `reporte-${id}`;
+    setOcupado(clave);
+    setMensaje(null);
+    try {
+      const respuesta = await fetch("/api/holistica/admin/seguridad", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, status }),
+      });
+      const datos = (await respuesta.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!respuesta.ok || !datos.ok) throw new Error(datos.error ?? "No pudimos actualizar el reporte.");
+      setMensaje({ tipo: "ok", texto: status === "RESOLVED" ? "Reporte marcado como resuelto." : "Reporte descartado." });
+      await cargarSeguridad();
+      router.refresh();
+    } catch (error) {
+      setMensaje({ tipo: "error", texto: error instanceof Error ? error.message : "No pudimos actualizar el reporte." });
     } finally {
       setOcupado(null);
     }
@@ -477,6 +551,75 @@ export function RedHolisticaPanel({ panel, rol, match }: { panel: PanelVista; ro
             ))}
           </ul>
         )}
+      </div>
+
+      {/* ------------------ Conversaciones / Seguridad (PR 4) ------------------ */}
+      <div role="tabpanel" id="rh-panel-seguridad" aria-labelledby="rh-tab-seguridad" hidden={tab !== "seguridad"} className="space-y-4">
+        <div className="grid gap-3 md:grid-cols-4">
+          <div className="rounded-[22px] border border-dk-linea bg-white/70 p-4">
+            <h2 className="font-display text-lg text-dk-cafe">Conversaciones activas</h2>
+            <p className="mt-1 text-[24px] font-semibold tabular-nums text-dk-cafe">{seguridad?.activas ?? "—"}</p>
+            <p className="text-[11px] text-dk-humo">Abiertas tras un Match MUTUAL confirmado.</p>
+          </div>
+          <div className="rounded-[22px] border border-dk-linea bg-white/70 p-4">
+            <h2 className="font-display text-lg text-dk-cafe">Conversaciones bloqueadas</h2>
+            <p className="mt-1 text-[24px] font-semibold tabular-nums text-dk-cafe">{seguridad?.bloqueadas ?? "—"}</p>
+            <p className="text-[11px] text-dk-humo">Cerradas por bloqueo o reporte de una participante.</p>
+          </div>
+          <div className="rounded-[22px] border border-dk-linea bg-white/70 p-4">
+            <h2 className="font-display text-lg text-dk-cafe">Mensajes publicados</h2>
+            <p className="mt-1 text-[24px] font-semibold tabular-nums text-dk-cafe">{seguridad?.mensajesPublicados ?? "—"}</p>
+            <p className="text-[11px] text-dk-humo">Total vivo; el contenido privado no se muestra aquí.</p>
+          </div>
+          <div className="rounded-[22px] border border-dk-linea bg-white/70 p-4">
+            <h2 className="font-display text-lg text-dk-cafe">Reportes pendientes</h2>
+            <p className="mt-1 text-[24px] font-semibold tabular-nums text-dk-cafe">
+              {seguridad?.reportes ? seguridad.reportes.filter((r) => r.status === "PENDING").length : "—"}
+            </p>
+            <p className="text-[11px] text-dk-humo">Últimos 100 reportes, del más reciente al más antiguo.</p>
+          </div>
+        </div>
+        {!seguridad ? (
+          <p className="rounded-[22px] border border-dk-linea bg-white/60 p-5 text-sm text-dk-humo">Cargando seguridad…</p>
+        ) : !seguridad.ok ? (
+          <p className="rounded-[22px] border border-dk-linea bg-white/60 p-5 text-sm text-dk-humo">
+            La base de mensajería aún no está disponible (aplica después de <code>npx prisma db push</code>). Sin datos no se muestra nada inventado.
+          </p>
+        ) : seguridad.reportes && seguridad.reportes.length > 0 ? (
+          <ul className="grid gap-3">
+            {seguridad.reportes.map((reporte) => (
+              <li key={reporte.id} className="rounded-[22px] border border-dk-linea bg-white/70 p-4 text-[12px] text-dk-humo">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <h3 className="font-display text-lg text-dk-cafe">{reporte.reason}</h3>
+                  <span className={`${PILL} ${reporte.status === "PENDING" ? "bg-dk-arena text-dk-oro-tinta" : reporte.status === "RESOLVED" ? "bg-[#e4efe2] text-[#2c5a34]" : "bg-dk-linea/60"}`}>
+                    {reporte.status === "PENDING" ? "Pendiente" : reporte.status === "RESOLVED" ? "Resuelto" : "Descartado"}
+                  </span>
+                </div>
+                {reporte.details ? <p className="mt-1">{reporte.details}</p> : null}
+                <p className="mt-1">
+                  {fecha(reporte.createdAt)} · conversación: {reporte.conversationId ?? "—"}
+                  {reporte.messageId ? ` · mensaje: ${reporte.messageId}` : ""}
+                </p>
+                <p className="mt-1 break-all text-[11px] text-dk-humo/80">
+                  Reporta: {reporte.reporterId} · Reportada: {reporte.reportedCustomerId}
+                </p>
+                {reporte.status === "PENDING" && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button className={BTN} type="button" disabled={ocupado !== null}
+                      onClick={() => resolverReporte(reporte.id, "RESOLVED")}>Marcar resuelto</button>
+                    <button className={BTN} type="button" disabled={ocupado !== null}
+                      onClick={() => resolverReporte(reporte.id, "DISMISSED")}>Descartar</button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="rounded-[22px] border border-dk-linea bg-white/60 p-5 text-sm text-dk-humo">Sin reportes registrados todavía.</p>
+        )}
+        <p className="text-[11px] text-dk-humo">
+          Guardia ADMIN/ENGINEER · solo agregados y estados: nunca se muestran los mensajes privados ni datos de contacto de las participantes.
+        </p>
       </div>
     </div>
   );

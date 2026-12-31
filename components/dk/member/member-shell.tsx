@@ -11,7 +11,6 @@
 
 import type { ReactNode } from "react";
 import { MemberNav } from "./member-nav";
-import { FEATURES } from "@/lib/features";
 import { memberBreadcrumb } from "@/lib/member/nav";
 import type { MemberSectionId } from "@/lib/member/nav";
 import Link from "next/link";
@@ -45,17 +44,6 @@ export function MemberShell({
           </p>
 
           <MemberNav variant="rail" active={active} unread={unread} />
-
-          {FEATURES.FEATURE_DK_HOLISTIC_LANDING ? (
-            <p className="mt-3">
-              <Link
-                href="/red-holistica"
-                className="inline-flex min-h-[36px] items-center text-[11px] font-semibold uppercase tracking-[.14em] text-dk-oro-tinta underline-offset-4 transition hover:underline"
-              >
-                Red Social Holística →
-              </Link>
-            </p>
-          ) : null}
 
           <p className="mt-4 hidden max-w-[190px] text-[11px] leading-[1.7] text-dk-humo/80 lg:block">
             Todo lo de este espacio es privado: tu bitácora ni siquiera sale de tu dispositivo.

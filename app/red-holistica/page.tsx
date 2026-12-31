@@ -22,6 +22,7 @@ import { ciudadesBase } from "@/components/red-holistica/landing-data";
 import { featureEnabled } from "@/lib/features";
 import { leerDatosHub } from "@/lib/holistica/servidor";
 import { leerMazoMatch } from "@/lib/holistica/match-servidor";
+import { cargarProfesionalesAprobados } from "@/lib/holistica/directorio";
 import { getCustomerPrincipal } from "@/lib/rbac";
 import { pageMetadata } from "@/lib/seo";
 import "@/components/red-holistica/red-holistica.css";
@@ -41,9 +42,10 @@ export default async function RedHolisticaPage() {
   if (!featureEnabled("FEATURE_DK_HOLISTIC_LANDING")) notFound();
 
   const sesion = await getCustomerPrincipal().catch(() => null);
-  const [datos, mazo] = await Promise.all([
+  const [datos, mazo, profesionales] = await Promise.all([
     leerDatosHub(),
     leerMazoMatch({ intencion: "amor", customerId: sesion?.kind === "customer" ? sesion.id : null }),
+    cargarProfesionalesAprobados(),
   ]);
 
   return (
@@ -54,6 +56,7 @@ export default async function RedHolisticaPage() {
       experiencias={datos.experiencias}
       datosReales={datos.disponible}
       mazoInicial={mazo}
+      profesionales={profesionales}
     />
   );
 

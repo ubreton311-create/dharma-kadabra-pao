@@ -17,7 +17,9 @@ import { usePathname } from "next/navigation";
 import {
   Bell,
   BookOpen,
+  Compass,
   Home,
+  MessagesSquare,
   MoonStar,
   PenLine,
   ShieldCheck,
@@ -33,6 +35,8 @@ import {
 
 const ICONS: Record<MemberNavIcon, typeof Home> = {
   home: Home,
+  compass: Compass,
+  messages: MessagesSquare,
   users: Users,
   moon: MoonStar,
   sparkles: Sparkles,
