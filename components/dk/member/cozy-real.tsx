@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { MemberPill, cx } from "./parts";
 import { PanelPersonalidad } from "./cozy-personalidad";
+import { PanelSugerencias } from "./cozy-sugerencias";
 import { PanelCrisis, PorQueSugiero } from "./cozy-transparencia";
 import type { CozyReason } from "../../../lib/cozy/razones";
 
@@ -490,7 +491,8 @@ export function CozyReal({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+    <div className="min-w-0 space-y-4">
       <PanelMemoria visible={memoriaVisible} conCapacidad={memoriaConCapacidad} />
       <PanelPersonalidad />
 
@@ -702,6 +704,10 @@ export function CozyReal({
           </form>
         </section>
       </div>
+    </div>
+    <aside className="min-w-0 xl:sticky xl:top-[110px] xl:self-start">
+      <PanelSugerencias />
+    </aside>
     </div>
   );
 }
