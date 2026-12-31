@@ -20,6 +20,7 @@
     "seed:circles": "node scripts/seed-circles.mjs",
     "seed:academia": "node scripts/seed-academia.mjs",
     "seed:holistica": "node scripts/seed-holistica.mjs",
+    "seed:salas": "node scripts/seed-salas.mjs",
     "seed:matches": "node scripts/seed-matches.mjs"
   },
   "dependencies": {

@@ -454,6 +454,22 @@ export async function registrarProgreso(
     },
   });
 
+  // PR 6 · Cozy proactivo: al completar una lección (primera vez), dejar el
+  // seguimiento «¿Cómo te sentiste después de…?» listo en sus avisos.
+  if (completada && !previa?.completedAt) {
+    try {
+      const { crearSeguimientoCozy } = await import("../holistica/cozy-followup");
+      await crearSeguimientoCozy(db as unknown as Parameters<typeof crearSeguimientoCozy>[0], entrada.customerId, {
+        tipo: "leccion",
+        refId: `${curso.id}:${leccion.id}`,
+        titulo: leccion.title,
+        cuando: now,
+      });
+    } catch {
+      /* El seguimiento nunca rompe el guardado del avance. */
+    }
+  }
+
   const [todas, progresos] = await Promise.all([
     db.lesson.findMany({ where: { courseId: curso.id }, orderBy: { position: "asc" } }),
     db.lessonProgress.findMany({ where: { enrollmentId: enrollment.id } }),

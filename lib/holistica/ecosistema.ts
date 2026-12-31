@@ -967,6 +967,24 @@ export async function ejecutarAccionAdmin(
             targetUrl: "/red-holistica#casas",
             idempotencyKey: `holistica:reserva:${actual.id}:${estado}`,
           });
+          // PR 6 · Cozy proactivo: al confirmar, dejar el seguimiento listo
+          // para la próxima apertura de /mi-cuenta/cozy (con deduplicación).
+          if (accion.accion === "confirmar") {
+            try {
+              const { crearSeguimientoCozy } = await import("./cozy-followup");
+              const exp = await db.holisticExperience
+                .findUnique({ where: { id: String(actual.experienceId) } })
+                .catch(() => null);
+              await crearSeguimientoCozy(db as unknown as Parameters<typeof crearSeguimientoCozy>[0], actual.customerId, {
+                tipo: "reserva",
+                refId: String(actual.id),
+                titulo: String((exp as Record<string, unknown> | null)?.title ?? "") || `tu experiencia (folio ${String(actual.folio ?? "—")})`,
+                cuando: new Date(),
+              });
+            } catch {
+              /* El seguimiento nunca rompe la confirmación de la reserva. */
+            }
+          }
         }
         return { ok: true, ...base, dato };
       }

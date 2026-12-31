@@ -15,6 +15,8 @@ export const KINDS_HOLISTICAS = [
   "RESERVATION_CANCELLED",
   "HOUSE_APPLICATION_APPROVED",
   "HOUSE_APPLICATION_REJECTED",
+  // PR 6 · Cozy proactivo: seguimiento tras reserva, círculo o lección.
+  "COZY_FOLLOWUP",
 ] as const;
 export type HolisticKind = (typeof KINDS_HOLISTICAS)[number];
 
@@ -25,6 +27,7 @@ export const KIND_LABEL: Record<HolisticKind, string> = {
   RESERVATION_CANCELLED: "Reserva cancelada",
   HOUSE_APPLICATION_APPROVED: "Solicitud aprobada",
   HOUSE_APPLICATION_REJECTED: "Solicitud rechazada",
+  COZY_FOLLOWUP: "Cozy · seguimiento",
 };
 
 export interface FilaNotificacionHolistica {

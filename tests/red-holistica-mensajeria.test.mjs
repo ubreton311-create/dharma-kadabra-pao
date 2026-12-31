@@ -284,6 +284,8 @@ test("los avisos holísticos viven fuera del digest y el correo usa category hol
   assert.deepEqual([...kinds], [
     "MATCH_MUTUAL", "NEW_MESSAGE", "RESERVATION_CONFIRMED",
     "RESERVATION_CANCELLED", "HOUSE_APPLICATION_APPROVED", "HOUSE_APPLICATION_REJECTED",
+    // PR 6 · follow-up de Cozy (bloque aditivo).
+    "COZY_FOLLOWUP",
   ]);
   const email = leer("lib/community/email.ts");
   assert.match(email, /HOLISTICA_NOTICE/);

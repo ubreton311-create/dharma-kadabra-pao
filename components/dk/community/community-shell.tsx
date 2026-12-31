@@ -23,6 +23,8 @@ const NAV = [
   { href: "/mi-cuenta/comunidad", label: "Feed" },
   { href: "/mi-cuenta/comunidad/grupos", label: "Grupos" },
   { href: "/mi-cuenta/comunidad/circulos", label: "Círculos" },
+  // PR 6 · salas de chat por ciudad, casa, círculo y tema.
+  { href: "/mi-cuenta/comunidad/salas", label: "Salas" },
 ] as const;
 
 export function CommunityShell({
