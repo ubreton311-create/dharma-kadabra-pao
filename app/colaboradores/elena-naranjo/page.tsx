@@ -11,7 +11,7 @@
  */
 
 import type { Metadata } from "next";
-import { SiteHeader } from "@/components/dk/site-header";
+import { AutoSiteHeader } from "@/components/dk/auto-site-header";
 import { SiteFooter } from "@/components/dk/site-footer";
 import { DkToastProvider } from "@/components/dk/ui";
 import { elena } from "@/lib/data/elena-naranjo";
@@ -28,7 +28,7 @@ export const metadata: Metadata = {
 export default function ElenaNaranjoPage() {
   return (
     <DkToastProvider>
-      <SiteHeader />
+      <AutoSiteHeader />
       <main>
         <Elena />
       </main>

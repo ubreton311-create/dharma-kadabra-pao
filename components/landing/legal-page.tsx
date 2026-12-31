@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { SiteHeader } from "@/components/dk/site-header";
+import { AutoSiteHeader } from "@/components/dk/auto-site-header";
 import { SiteFooter } from "@/components/dk/site-footer";
 import { BRAND_EMAIL } from "@/lib/brand";
 
@@ -25,7 +25,7 @@ export function LegalPage({
 }) {
   return (
     <div className="flex min-h-screen flex-col bg-dk-crema text-dk-cafe">
-      <SiteHeader />
+      <AutoSiteHeader />
 
       <main className="flex-1">
         {/* Hero editorial */}

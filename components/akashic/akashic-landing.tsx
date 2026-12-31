@@ -9,7 +9,7 @@ import { AkashicMethod } from "./akashic-method";
 import { Progreso } from "./akashic-motion";
 import { AkashicProcess } from "./akashic-process";
 import { SiteFooter } from "@/components/dk/site-footer";
-import { SiteHeader } from "@/components/dk/site-header";
+import { AutoSiteHeader } from "@/components/dk/auto-site-header";
 import { DkToastProvider } from "@/components/dk/ui";
 import "@/app/registros-akashicos/akashic.css";
 
@@ -17,7 +17,7 @@ import "@/app/registros-akashicos/akashic.css";
 export function AkashicLanding({ sinRunas = false }: { sinRunas?: boolean } = {}) {
   return (
     <DkToastProvider>
-      <SiteHeader sinRunas={sinRunas} />
+      <AutoSiteHeader sinRunas={sinRunas} />
       <main className="ak">
         <Progreso />
         <AkashicHero />

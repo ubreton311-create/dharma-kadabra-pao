@@ -1,5 +1,5 @@
 import localFont from "next/font/local";
-import { SiteHeader } from "@/components/dk/site-header";
+import { AutoSiteHeader } from "@/components/dk/auto-site-header";
 import { SiteFooter } from "@/components/dk/site-footer";
 import PaolaLanding from "./paola-landing";
 import "./paola.css";
@@ -19,7 +19,7 @@ export const metadata = {
 export default function PaolaPage() {
   return (
     <div className={`paola-page ${runic.variable}`} style={{ "--site-header-h": "75px" } as React.CSSProperties}>
-      <SiteHeader />
+      <AutoSiteHeader />
       <main><PaolaLanding /></main>
       <SiteFooter />
     </div>

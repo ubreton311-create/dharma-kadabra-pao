@@ -13,7 +13,7 @@
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import type { Metadata } from "next";
 import Image from "next/image";
-import { SiteHeader } from "@/components/dk/site-header";
+import { AutoSiteHeader } from "@/components/dk/auto-site-header";
 import { SiteFooter } from "@/components/dk/site-footer";
 import { DkToastProvider } from "@/components/dk/ui";
 import { contacto, danilo } from "@/lib/data/danilo-contreras";
@@ -125,7 +125,7 @@ function Palabras({ texto }: { texto: string }) {
 export default function DaniloContrerasPage() {
   return (
     <DkToastProvider>
-      <SiteHeader />
+      <AutoSiteHeader />
       <main className="danilo">
         <div className="dc-progreso" aria-hidden="true" />
 

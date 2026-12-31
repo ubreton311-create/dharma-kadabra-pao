@@ -14,7 +14,7 @@
 
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { SiteHeader } from "@/components/dk/site-header";
+import { AutoSiteHeader } from "@/components/dk/auto-site-header";
 import { SiteFooter } from "@/components/dk/site-footer";
 import { DkToastProvider } from "@/components/dk/ui";
 import { MemberShell } from "@/components/dk/member/member-shell";
@@ -58,7 +58,7 @@ export default async function CozyMemberPage() {
 
   return (
     <DkToastProvider>
-      <SiteHeader />
+      <AutoSiteHeader />
       <main className="min-h-screen bg-dk-crema text-dk-cafe">
         <MemberShell active="cozy">
           <MemberPageHeader

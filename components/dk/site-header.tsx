@@ -5,15 +5,19 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { publicNavItems, type PublicNavItem } from "@/components/navigation/public-nav-config";
 import { cx } from "@/components/dk/ui";
 import { useCartStore } from "@/stores/cart";
 
 /**
- * Cabecera única del sitio · Dharma Kadabra 2027
+ * Cabecera única del sitio · Dharma Kadabra 2027 (spec §2)
  *
  * Fusiona las dos cabeceras que había (la de la landing con anclas y la de las
- * páginas internas con rutas) en una sola, con la navegación de `Menu.jsx`
- * de la Fase 3: Inicio · Akáshicos · Runas · Planes · Agenda · Equipo · Panel · Tienda.
+ * páginas internas con rutas) en una sola. El **orden y los destinos viven en
+ * `components/navigation/public-nav-config.ts`** (fuente única de verdad, con
+ * «Red Holística» inmediatamente después de «Inicio»): este componente solo
+ * dibuja, filtra por sesión de equipo y por el flag de la red ya decidido en
+ * servidor por `components/dk/auto-site-header.tsx`.
  *
  * - Los iconos llevan `fill="none" stroke="currentColor"` como ATRIBUTOS del
  *   SVG (no solo clases), que es el arreglo que pide la Fase 3 para que no se
@@ -22,6 +26,8 @@ import { useCartStore } from "@/stores/cart";
  *   responde con la sesión de NextAuth del dashboard. Un visitante nunca ve el
  *   enlace y, aunque escriba `/dashboard`, el middleware lo manda a /login.
  * - Se conservan carrito y «Mi Cuenta», que la cabecera anterior no tenía.
+ *   La barra inferior móvil comparte la misma lista: «Red Holística» aparece
+ *   también en móvil (spec §2.3).
  */
 
 /*
@@ -49,39 +55,22 @@ export type DkIconName =
   | "tienda"
   | "red";
 
-type NavItem = {
-  href: string;
-  label: string;
-  short: string;
-  icon: DkIconName;
-  /** Solo visible con sesión de equipo. */
-  staff?: boolean;
-  /** Desactiva el prefetch del router para no servir la caché al navegar. */
-  prefetch?: boolean;
-  /** Solo visible en Home cuando FEATURE_DK_HOLISTIC_LANDING está encendido. */
-  holistic?: boolean;
+type NavItem = PublicNavItem;
+
+export type SiteHeaderProps = {
+  /** Para páginas dedicadas a otra lectura, que no enlazan a las runas. */
+  sinRunas?: boolean;
+  marcaAccesible?: boolean;
+  /** Ya decidido en servidor por `AutoSiteHeader` (flag de la red). */
+  holisticLanding?: boolean;
 };
 
-/** Mismo orden y mismas rutas que el menú del prototipo de la Fase 3. */
-const NAV: NavItem[] = [
-  { href: "/", label: "Inicio", short: "Inicio", icon: "home" },
-  { href: "/red-holistica", label: "Red Holística", short: "Red Holística", icon: "red", holistic: true },
-  {
-    href: "/lecturas/akashicos",
-    label: "REGISTROS AKÁSHICOS",
-    short: "REGISTROS AKÁSHICOS",
-    icon: "akashicos",
-    // El router del cliente debe pedir la landing al servidor; si la prefetcha,
-    // al navegar desde Home sirve la versión anterior (Client-side Router Cache).
-    prefetch: false,
-  },
-  { href: "/lecturas/runas", label: "Runas", short: "Runas", icon: "runas" },
-  { href: "/planes", label: "Planes", short: "Planes", icon: "spark" },
-  { href: "/agenda", label: "Agenda", short: "Agenda", icon: "calendar" },
-  { href: "/equipo", label: "Equipo", short: "Equipo", icon: "equipo" },
-  { href: "/dashboard", label: "Panel", short: "Panel", icon: "panel", staff: true },
-  { href: "/tienda", label: "Tienda", short: "Tienda", icon: "tienda" },
-];
+/**
+ * Orden y rutas: `publicNavItems` en `components/navigation/public-nav-config.ts`.
+ * Aquí solo se filtra por sesión de equipo, por `sinRunas` y por el flag de la
+ * red holística ya evaluado en servidor.
+ */
+const NAV = publicNavItems;
 
 /**
  * Iconos compartidos. Todos los trazos van con atributos SVG explícitos:
@@ -194,15 +183,17 @@ function useIsStaff() {
   return isStaff;
 }
 
-const esActiva = (pathname: string, href: string) =>
-  href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+const esActiva = (item: NavItem, pathname: string) =>
+  item.exact || item.href === "/"
+    ? pathname === item.href
+    : pathname === item.href || pathname.startsWith(`${item.href}/`);
 
 /** `sinRunas`: para páginas dedicadas a otra lectura, que no enlazan a las runas. */
 export function SiteHeader({
   sinRunas = false,
   marcaAccesible = false,
   holisticLanding = false,
-}: { sinRunas?: boolean; marcaAccesible?: boolean; holisticLanding?: boolean } = {}) {
+}: SiteHeaderProps = {}) {
   const pathname = usePathname();
   const isStaff = useIsStaff();
   const [scrolled, setScrolled] = useState(false);
@@ -243,7 +234,7 @@ export function SiteHeader({
           className="hidden gap-[2px] min-[1180px]:flex"
         >
           {visibles.map((item) => {
-            const activa = esActiva(pathname, item.href);
+            const activa = esActiva(item, pathname);
             return (
               <Link
                 key={item.href}
@@ -297,7 +288,7 @@ export function SiteHeader({
         className="fixed inset-x-2 bottom-[calc(8px+env(safe-area-inset-bottom))] z-50 flex justify-between gap-1 overflow-x-auto rounded-3xl border border-[rgba(197,155,95,.24)] bg-[rgba(251,249,244,.95)] p-[6px] shadow-[0_8px_34px_-10px_rgba(120,84,33,.35)] backdrop-blur-[12px] min-[1180px]:hidden"
       >
         {visibles.map((item) => {
-          const activa = esActiva(pathname, item.href);
+          const activa = esActiva(item, pathname);
           return (
             <Link
               key={item.href}

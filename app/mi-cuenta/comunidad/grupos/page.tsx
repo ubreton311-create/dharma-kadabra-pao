@@ -6,7 +6,7 @@
  */
 import type { Metadata } from "next";
 import Link from "next/link";
-import { SiteHeader } from "@/components/dk/site-header";
+import { AutoSiteHeader } from "@/components/dk/auto-site-header";
 import { SiteFooter } from "@/components/dk/site-footer";
 import { CommunityDenied } from "@/components/dk/community/community-denied";
 import { CommunityNotice, CommunityShell } from "@/components/dk/community/community-shell";
@@ -33,7 +33,7 @@ export default async function GruposPage() {
   if (guard.kind === "no-membership") {
     return (
       <DkToastProvider>
-        <SiteHeader />
+        <AutoSiteHeader />
         <main className="bg-dk-crema text-dk-cafe">
           <CommunityShell title={<>Los <em className="italic text-dk-oro-tinta">grupos.</em></>}>
             <CommunityDenied />
@@ -51,7 +51,7 @@ export default async function GruposPage() {
 
   return (
     <DkToastProvider>
-      <SiteHeader />
+      <AutoSiteHeader />
       <main className="bg-dk-crema text-dk-cafe">
         <CommunityShell
           active="/mi-cuenta/comunidad/grupos"

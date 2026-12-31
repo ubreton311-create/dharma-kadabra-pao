@@ -19,7 +19,7 @@ import { AMedida } from "@/components/boutique/AMedida";
 import { Amuletos } from "@/components/boutique/Amuletos";
 import { LecturaTarot, LimpiezaEnergetica } from "@/components/boutique/LimpiezaTarot";
 import { SiteFooter } from "@/components/dk/site-footer";
-import { SiteHeader } from "@/components/dk/site-header";
+import { AutoSiteHeader } from "@/components/dk/auto-site-header";
 import { DkToastProvider } from "@/components/dk/ui";
 import { ClimaRespaldo, ClimaTienda } from "@/components/store/clima-tienda";
 import { TiendaReal } from "@/components/store/tienda-real";
@@ -81,7 +81,7 @@ export default async function TiendaPage({
 
   return (
     <DkToastProvider>
-      <SiteHeader />
+      <AutoSiteHeader />
       <main className="store min-h-svh bg-dk-crema text-dk-cafe">
         {mantenimiento ? (
           <section className="dk mx-auto max-w-[720px] px-[clamp(20px,6vw,104px)] pb-24 pt-[160px] text-center">

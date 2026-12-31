@@ -5,7 +5,7 @@
 
 import type { Metadata } from "next";
 import { SiteFooter } from "@/components/dk/site-footer";
-import { SiteHeader } from "@/components/dk/site-header";
+import { AutoSiteHeader } from "@/components/dk/auto-site-header";
 import { DkButtonLink, DkToastProvider, Kicker, SectionTitle } from "@/components/dk/ui";
 import { MembershipRequest } from "@/components/planes/membership-request";
 import { Palomita } from "@/components/planes/planes-shared";
@@ -46,7 +46,7 @@ export default async function MembresiaPage({ searchParams }: { searchParams: Pr
 
   return (
     <DkToastProvider>
-      <SiteHeader />
+      <AutoSiteHeader />
       <main className="bg-dk-crema px-[clamp(20px,6vw,104px)] pb-[clamp(72px,9vw,120px)] pt-[118px] text-dk-cafe">
         <div className="mx-auto grid w-full max-w-[1040px] items-start gap-10 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-16">
           <div>

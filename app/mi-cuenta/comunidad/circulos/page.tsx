@@ -14,7 +14,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { CalendarDays, Clock, MapPin, Sparkles, Users } from "lucide-react";
-import { SiteHeader } from "@/components/dk/site-header";
+import { AutoSiteHeader } from "@/components/dk/auto-site-header";
 import { SiteFooter } from "@/components/dk/site-footer";
 import { DkToastProvider } from "@/components/dk/ui";
 import { MemberShell } from "@/components/dk/member/member-shell";
@@ -59,7 +59,7 @@ export default async function CirculosPage() {
   if (viewer.featureOn) {
     return (
       <DkToastProvider>
-        <SiteHeader />
+        <AutoSiteHeader />
         <main className="min-h-screen bg-dk-crema text-dk-cafe">
           <MemberShell active="circulos">
             <CirculosListado customerId={viewer.customerId} hasMembership={viewer.hasMembership} now={new Date()} />
@@ -79,7 +79,7 @@ export default async function CirculosPage() {
 
   return (
     <DkToastProvider>
-      <SiteHeader />
+      <AutoSiteHeader />
       <main className="min-h-screen bg-dk-crema text-dk-cafe">
         <MemberShell active="circulos">
           <MemberPageHeader

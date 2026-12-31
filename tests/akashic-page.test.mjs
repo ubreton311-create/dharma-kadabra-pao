@@ -62,7 +62,7 @@ test("registros akáshicos no menciona ni enlaza runas", async () => {
   const page = await readFile("app/registros-akashicos/page.tsx", "utf8");
   const landing = await readFile("components/akashic/akashic-landing.tsx", "utf8");
   assert.match(page, /<AkashicLanding sinRunas \/>/);
-  assert.match(landing, /<SiteHeader sinRunas=\{sinRunas\} \/>/);
+  assert.match(landing, /<AutoSiteHeader sinRunas=\{sinRunas\} \/>/);
   assert.match(landing, /<SiteFooter sinRunas=\{sinRunas\} \/>/);
 });
 

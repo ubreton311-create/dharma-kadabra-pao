@@ -1,6 +1,6 @@
 /** Equipo · diseño de colaboración con el directorio público real del sitio. */
 import type { Metadata } from "next";
-import { SiteHeader } from "@/components/dk/site-header";
+import { AutoSiteHeader } from "@/components/dk/auto-site-header";
 import { SiteFooter } from "@/components/dk/site-footer";
 import { DkToastProvider } from "@/components/dk/ui";
 import Equipo from "@/components/equipo/Equipo";
@@ -31,7 +31,7 @@ export default function EquipoPage() {
   return (
     <DkToastProvider>
       <a className="eq-saltar" href="#contenido-equipo">Saltar al contenido</a>
-      <SiteHeader marcaAccesible />
+      <AutoSiteHeader marcaAccesible />
       <Equipo
         equipo={collaborators.map((persona) => ({
           slug: persona.id,

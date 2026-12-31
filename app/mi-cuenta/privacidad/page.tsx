@@ -12,7 +12,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ShieldCheck } from "lucide-react";
-import { SiteHeader } from "@/components/dk/site-header";
+import { AutoSiteHeader } from "@/components/dk/auto-site-header";
 import { SiteFooter } from "@/components/dk/site-footer";
 import { DkToastProvider } from "@/components/dk/ui";
 import { MemberShell } from "@/components/dk/member/member-shell";
@@ -37,7 +37,7 @@ export default async function PrivacidadPage() {
 
   return (
     <DkToastProvider>
-      <SiteHeader />
+      <AutoSiteHeader />
       <main className="min-h-screen bg-dk-crema text-dk-cafe">
         <MemberShell active="privacidad">
           <MemberPageHeader
