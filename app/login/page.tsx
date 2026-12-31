@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { pageMetadata } from "@/lib/seo";
-import { StaffLoginForm } from "../../components/staff-login-form";
-import { DASHBOARD_HOME_BY_ROLE, getStaffPrincipal, isRouteAllowedForRole } from "../../lib/rbac";
+import { StaffLoginForm } from "@/components/staff-login-form";
+import { DASHBOARD_HOME_BY_ROLE, getStaffPrincipal, isRouteAllowedForRole } from "@/lib/rbac";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +16,7 @@ export const metadata: Metadata = pageMetadata({
 /**
  * Solo acepta rutas internas para evitar redirecciones abiertas.
  * Devuelve `null` cuando no hay `callbackUrl` explícito: en ese caso el
- * destino se decide por rol tras iniciar sesión (ver `StaffLoginForm`).
+ * destino se decide por rol tras iniciar sesión (ver `StaffAuthForm`).
  */
 function safeCallback(raw: string | string[] | undefined): string | null {
   const value = Array.isArray(raw) ? raw[0] : raw;
@@ -38,5 +38,11 @@ export default async function StaffLoginPage({ searchParams }: { searchParams: P
     redirect(target);
   }
 
-  return <StaffLoginForm callbackUrl={callbackUrl} hasError={Boolean(params.error)} />;
+  return (
+    <StaffLoginForm
+      callbackUrl={callbackUrl}
+      hasError={Boolean(params.error)}
+      hasExpired={params.error === "SessionExpired"}
+    />
+  );
 }
