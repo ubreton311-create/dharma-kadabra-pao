@@ -383,6 +383,8 @@ export function MatchDemo({ conteos, mazoInicial }: { conteos?: Record<string, n
 
   return (
     <section id="como-funciona" className="rh-sec rh-crema" aria-labelledby="rh-h-como">
+      {/* Ancla corta para los accesos «Ir al Match holístico» (#match). */}
+      <span id="match" className="block h-0 scroll-mt-[92px]" aria-hidden="true" />
       <div className="rh-cont">
         <div className="rh-encab" data-rv>
           <p className="rh-ceja">

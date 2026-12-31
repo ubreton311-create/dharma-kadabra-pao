@@ -18,6 +18,10 @@ registerHooks({
     if (specifier === "../src/generated/prisma") {
       return { url: "data:text/javascript,export class PrismaClient { constructor(){ throw new Error('sin base'); } }", shortCircuit: true };
     }
+    /* PR 5: el puente de match recibe el doble de prueba como «prisma». */
+    if (specifier === "../prisma" && context.parentURL?.includes("match-servidor.ts")) {
+      return { url: "data:text/javascript,export const prisma = globalThis.__matchDb", shortCircuit: true };
+    }
     if (specifier.startsWith(".") && !/\.[cm]?[jt]s$/.test(specifier)) {
       return next(`${specifier}.ts`, context);
     }
@@ -115,9 +119,24 @@ function crearDbMensajeria({ intereses = [], conversaciones = [], mensajes = [],
         filas.forEach((f) => Object.assign(f, data));
         return { count: filas.length };
       },
+      async findFirst({ where = {} } = {}) { return estado.intereses.find((f) => coincide(f, where)) ?? null; },
+      async create({ data }) {
+        const fila = { id: `int-${estado.intereses.length + 1}`, status: "PENDING", note: "", ...data };
+        estado.intereses.push(fila);
+        return fila;
+      },
+      async update({ where, data }) {
+        const fila = estado.intereses.find((f) => f.id === where.id);
+        if (!fila) throw new Error("no existe");
+        Object.assign(fila, data);
+        return fila;
+      },
     },
     holisticMatchProfile: {
       async findMany({ where = {} } = {}) { return estado.perfiles.filter((p) => coincide(p, where)); },
+      async findUnique({ where }) {
+        return estado.perfiles.find((p) => (where.id ? p.id === where.id : p.customerId === where.customerId)) ?? null;
+      },
     },
     matchConversation: {
       async findUnique({ where }) {
@@ -191,6 +210,10 @@ function crearDbMensajeria({ intereses = [], conversaciones = [], mensajes = [],
     },
     customer: {
       async findUnique({ where }) { return estado.clientes.find((c) => c.id === where.id) ?? null; },
+    },
+    /* PR 5: registrarInteres corre dentro de una transacción sobre el mismo doble. */
+    async $transaction(operacion) {
+      return operacion(db);
     },
     emailOutbox: {
       async create({ data }) {
@@ -557,4 +580,134 @@ test("listar y contar avisos: solo propios, con marca de lectura propia", async 
   assert.equal(await contarNoLeidasHolisticas(db, "c1"), 0);
   const ajenas = await marcarNotificacionesHolisticas(db, "c9", "n1");
   assert.equal(ajenas, 0, "no se marca un aviso propio de otra persona");
+});
+
+/* ------------------- PR 5 · flujo E2E y cableado de UI --------------------- */
+
+const { registrarMiInteres } = await import("../lib/holistica/match-servidor.ts");
+
+test("flujo completo: interés PENDING → MUTUAL → conversación → mensaje → avisos", async () => {
+  const { db, estado } = crearDbMensajeria({
+    perfiles: [
+      /* El opt-in `isDiscoverable` es requisito del guard de interés (PR 3). */
+      perfil({ id: "pf1", customerId: "c1", displayName: "Luz", city: "Tijuana", isDiscoverable: true }),
+      perfil({ id: "pf2", customerId: "c2", displayName: "Mar", city: "Ensenada", isDiscoverable: true }),
+    ],
+    clientes: [
+      { id: "c1", email: "luz@ejemplo.com" },
+      { id: "c2", email: "mar@ejemplo.com" },
+    ],
+  });
+  const previa = process.env.DATABASE_URL;
+  process.env.DATABASE_URL = "postgres://prueba-local";
+  globalThis.__matchDb = db;
+  try {
+    /* 1. La primera declaración queda PENDING y no abre nada. */
+    const primera = await registrarMiInteres("c1", { toProfileId: "pf2", intention: "amor", accion: "interes" });
+    assert.equal(primera.ok, true);
+    assert.equal(primera.estado, "PENDING");
+    assert.equal(estado.notificaciones.length, 0);
+    assert.equal(estado.conversaciones.length, 0);
+
+    /* 2. La recíproca vuelve MUTUAL ambas filas y avisa a las dos personas. */
+    const segunda = await registrarMiInteres("c2", { toProfileId: "pf1", intention: "amor", accion: "interes" });
+    assert.equal(segunda.ok, true);
+    assert.equal(segunda.estado, "MUTUAL");
+    assert.ok(estado.intereses.every((i) => i.status === "MUTUAL"));
+    assert.equal(estado.notificaciones.length, 2);
+    assert.ok(estado.notificaciones.every((n) => n.kind === "MATCH_MUTUAL"));
+    assert.deepEqual(
+      estado.notificaciones.map((n) => n.customerId).sort(),
+      ["c1", "c2"],
+    );
+    assert.ok(estado.notificaciones.every((n) => n.targetUrl === "/mi-cuenta/conversaciones"));
+    assert.notEqual(estado.notificaciones[0].id, estado.notificaciones[1].id);
+
+    /* 3. La conversación se abre solo ahora, y el mensaje avisa a la otra. */
+    const abierta = await abrirConversacion(db, "c1", "c2", "amor");
+    assert.equal(abierta.ok, true);
+    const conv = abierta.ok ? abierta.conversacion : null;
+    const mensaje = await enviarMensaje(db, "c1", conv?.id ?? "", "Nos encontró la intención.");
+    assert.equal(mensaje.ok, true);
+    if (mensaje.ok) assert.equal(mensaje.mensaje.status, "PUBLISHED");
+    assert.equal(estado.notificaciones.length, 3);
+    assert.equal(estado.notificaciones[2].kind, "NEW_MESSAGE");
+    assert.equal(estado.notificaciones[2].customerId, "c2");
+
+    /* 4. PII se retiene (HIDDEN) y no genera aviso ni correo extra. */
+    const pii = await enviarMensaje(db, "c1", conv?.id ?? "", "mi correo es privada@ejemplo.com");
+    if (pii.ok) assert.equal(pii.mensaje.status, "HIDDEN");
+    assert.equal(estado.notificaciones.length, 3);
+
+    /* 5. Reporte → cola de seguridad PENDING → resuelto; bloqueo cierra todo. */
+    const reporte = await reportarConversacion(db, "c2", {
+      reportedCustomerId: "auto", conversationId: conv?.id ?? "", reason: "ACOSO",
+    });
+    assert.equal(reporte.ok, true);
+    const cola = await listarReportesSeguridad(db);
+    assert.equal(cola[0].status, "PENDING");
+    assert.equal(await resolverReporteSeguridad(db, cola[0].id, "RESOLVED"), true);
+
+    const bloqueo = await bloquearConversacion(db, "c1", conv?.id ?? "");
+    assert.ok(bloqueo.ok);
+    assert.ok(estado.intereses.every((i) => i.status === "BLOCKED"));
+    const reabrir = await abrirConversacion(db, "c1", "c2", "amor");
+    if (!reabrir.ok) assert.equal(reabrir.code, "SIN_MUTUAL");
+
+    /* 6. Sin fuga de PII en ningún DTO producido por el flujo. */
+    const serializado = JSON.stringify({
+      conversaciones: estado.conversaciones, mensajes: estado.mensajes,
+      notificaciones: estado.notificaciones, reportes: estado.reportes,
+    });
+    assert.ok(!serializado.includes("mar@ejemplo.com"));
+    assert.ok(!serializado.includes("luz@ejemplo.com"));
+  } finally {
+    if (previa === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = previa;
+    delete globalThis.__matchDb;
+  }
+});
+
+test("el cableado de UI PR 5 existe: onboarding, estado vacío, campana y seguridad", () => {
+  /* Hub: tarjeta de onboarding solo sin perfil, con CTA al formulario opt-in. */
+  const hub = leer("app/mi-cuenta/page.tsx");
+  assert.match(hub, /Completa tu perfil holístico/);
+  assert.match(hub, /Completar perfil →/);
+  assert.match(hub, /mazo\?\.perfilPropio \?/);
+  assert.match(hub, /leerNoLeidasMiembro/);
+
+  /* Bandeja: estado vacío honesto con destino #match. */
+  const bandeja = leer("components/dk/member/conversaciones.tsx");
+  assert.match(bandeja, /Cuando tengas un match recíproco podrán conversar aquí\./);
+  assert.match(bandeja, /Ir al Match holístico/);
+  assert.ok(bandeja.includes('"/red-holistica#match"'));
+
+  /* El ancla #match existe en la sección de Match del hub público. */
+  const demo = leer("components/red-holistica/match-demo.tsx");
+  assert.ok(demo.includes('id="match"'));
+
+  /* Conversaciones: la página pasa el contador combinado al MemberShell. */
+  const pagina = leer("app/mi-cuenta/conversaciones/page.tsx");
+  assert.match(pagina, /unread=\{unread\}/);
+  assert.match(pagina, /leerNoLeidasMiembro\(session\.id\)/);
+
+  /* Contador combinado: comunidad + red, sin cifras inventadas. */
+  const unread = leer("lib/member/unread.ts");
+  assert.match(unread, /listNotifications/);
+  assert.match(unread, /contarNoLeidasHolisticas/);
+  assert.match(unread, /FEATURE_DK_COMMUNITY/);
+
+  /* Dashboard ?tab=seguridad: lista reportes PENDING y permite resolver. */
+  const vista = leer("app/dashboard/red-holistica/view.tsx");
+  assert.match(vista, /searchParams/);
+  assert.match(vista, /tabInicial/);
+  assert.match(vista, /"seguridad"/);
+  const panel = leer("components/dashboard/red-holistica-panel.tsx");
+  assert.match(panel, /Marcar resuelto/);
+  assert.match(panel, /Descartar/);
+  assert.match(panel, /\/api\/holistica\/admin\/seguridad/);
+  assert.match(panel, /Avisos holísticos/);
+  const handler = leer("app/api/holistica/admin/seguridad/handler.ts");
+  assert.match(handler, /notificacionesSinLeer/);
+  assert.match(handler, /notificacionesTotal/);
 });

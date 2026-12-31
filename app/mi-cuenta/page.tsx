@@ -27,7 +27,7 @@ import { MemberCard, MemberLink, MemberPill } from "@/components/dk/member/parts
 import { getCustomerSession } from "@/lib/customer-auth";
 import { FEATURES } from "@/lib/features";
 import { leerMazoMatch } from "@/lib/holistica/match-servidor";
-import { listNotifications } from "@/lib/community/notifications";
+import { leerNoLeidasMiembro } from "@/lib/member/unread";
 import { nextCircleSession, formatSessionLabel, formatCircleDay } from "@/lib/member/circles";
 import { parseReadingPaymentOption } from "@/lib/data/services";
 import { paymentsReady } from "@/lib/payments";
@@ -252,21 +252,36 @@ export default async function MiCuentaPage({
             ) : null}
 
             {FEATURES.FEATURE_DK_HOLISTIC_LANDING ? (
-              <MemberCard
-                eyebrow="Match holístico"
-                title={mazo?.perfilPropio ? "Tu perfil holístico" : "Crea tu perfil de match"}
-                href="/red-holistica#como-funciona"
-                description={
-                  mazo?.mutuos?.length
-                    ? `${mazo.mutuos.length} match(es) consciente(s): ambas personas declararon la misma intención. Solo se muestran cuando es recíproco.`
-                    : "Elige tus intenciones, prácticas y ciudad. Tu perfil es privado hasta que actives la visibilidad; el interés solo se revela si es mutuo."
-                }
-                footer={
-                  <span className="inline-flex items-center gap-2 text-[11px] uppercase tracking-[.16em] text-dk-oro-tinta">
-                    <Compass size={13} aria-hidden="true" /> Abrir el mazo →
-                  </span>
-                }
-              />
+              mazo?.perfilPropio ? (
+                <MemberCard
+                  eyebrow="Match holístico"
+                  title="Tu perfil holístico"
+                  href="/red-holistica#como-funciona"
+                  description={
+                    mazo?.mutuos?.length
+                      ? `${mazo.mutuos.length} match(es) consciente(s): ambas personas declararon la misma intención. Solo se muestran cuando es recíproco.`
+                      : "Tu perfil está en el mazo cuando activas la visibilidad; el interés solo se revela si es mutuo."
+                  }
+                  footer={
+                    <span className="inline-flex items-center gap-2 text-[11px] uppercase tracking-[.16em] text-dk-oro-tinta">
+                      <Compass size={13} aria-hidden="true" /> Abrir el mazo →
+                    </span>
+                  }
+                />
+              ) : (
+                <MemberCard
+                  tone="feature"
+                  eyebrow="Match holístico"
+                  title="Completa tu perfil holístico"
+                  href="/red-holistica#como-funciona"
+                  description="Aún no tienes perfil holístico, así que no apareces en el mazo. Elige tus intenciones, prácticas y ciudad: tu perfil es privado hasta que actives la visibilidad (opt-in)."
+                  footer={
+                    <span className="inline-flex items-center gap-2 text-[11px] uppercase tracking-[.16em] text-dk-oro-tinta">
+                      <Compass size={13} aria-hidden="true" /> Completar perfil →
+                    </span>
+                  }
+                />
+              )
             ) : null}
 
             <HubAcademiaCard />
@@ -386,12 +401,10 @@ export default async function MiCuentaPage({
   );
 }
 
-/** Avisos sin leer del círculo; si la lectura falla, el hub sigue igual. */
+/** Avisos sin leer (comunidad + Red Holística); si una lectura falla, el hub sigue igual. */
 async function loadUnread(customerId: string): Promise<number> {
-  if (!FEATURES.FEATURE_DK_COMMUNITY || !FEATURES.FEATURE_DK_NOTIFICATIONS) return 0;
   try {
-    const { unread } = await listNotifications(customerId, { limit: 1 });
-    return unread;
+    return await leerNoLeidasMiembro(customerId);
   } catch {
     return 0;
   }

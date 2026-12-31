@@ -60,6 +60,9 @@ type SeguridadVista = {
   bloqueadas?: number;
   activas?: number;
   mensajesPublicados?: number;
+  /** PR 5: contador operativo de avisos de la red (solo agregados). */
+  notificacionesTotal?: number;
+  notificacionesSinLeer?: number;
 };
 
 function Campo({ etiqueta, nombre, children }: { etiqueta: string; nombre: string; children: React.ReactNode }) {
@@ -555,7 +558,7 @@ export function RedHolisticaPanel({
 
       {/* ------------------ Conversaciones / Seguridad (PR 4) ------------------ */}
       <div role="tabpanel" id="rh-panel-seguridad" aria-labelledby="rh-tab-seguridad" hidden={tab !== "seguridad"} className="space-y-4">
-        <div className="grid gap-3 md:grid-cols-4">
+        <div className="grid gap-3 md:grid-cols-5">
           <div className="rounded-[22px] border border-dk-linea bg-white/70 p-4">
             <h2 className="font-display text-lg text-dk-cafe">Conversaciones activas</h2>
             <p className="mt-1 text-[24px] font-semibold tabular-nums text-dk-cafe">{seguridad?.activas ?? "—"}</p>
@@ -570,6 +573,11 @@ export function RedHolisticaPanel({
             <h2 className="font-display text-lg text-dk-cafe">Mensajes publicados</h2>
             <p className="mt-1 text-[24px] font-semibold tabular-nums text-dk-cafe">{seguridad?.mensajesPublicados ?? "—"}</p>
             <p className="text-[11px] text-dk-humo">Total vivo; el contenido privado no se muestra aquí.</p>
+          </div>
+          <div className="rounded-[22px] border border-dk-linea bg-white/70 p-4">
+            <h2 className="font-display text-lg text-dk-cafe">Avisos holísticos</h2>
+            <p className="mt-1 text-[24px] font-semibold tabular-nums text-dk-cafe">{seguridad?.notificacionesSinLeer ?? "—"}</p>
+            <p className="text-[11px] text-dk-humo">Sin leer {seguridad?.notificacionesSinLeer != null ? `de ${seguridad.notificacionesTotal ?? 0}` : ""} · campana de cada miembro.</p>
           </div>
           <div className="rounded-[22px] border border-dk-linea bg-white/70 p-4">
             <h2 className="font-display text-lg text-dk-cafe">Reportes pendientes</h2>

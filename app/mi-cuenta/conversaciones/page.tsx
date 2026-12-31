@@ -8,6 +8,7 @@ import { MemberShell } from "@/components/dk/member/member-shell";
 import { MemberPageHeader, MemberPill } from "@/components/dk/member/parts";
 import { ConversacionesConscientes } from "@/components/dk/member/conversaciones";
 import { getCustomerSession } from "@/lib/customer-auth";
+import { leerNoLeidasMiembro } from "@/lib/member/unread";
 import { FEATURES } from "@/lib/features";
 import { pageMetadata } from "@/lib/seo";
 
@@ -29,12 +30,14 @@ export default async function ConversacionesPage({
   if (!session) redirect("/mi-cuenta?callbackUrl=%2Fmi-cuenta%2Fconversaciones");
   if (!FEATURES.FEATURE_DK_HOLISTIC_LANDING) redirect("/mi-cuenta");
   const { c } = await searchParams;
+  /* Campana combinada (comunidad + red): el MemberNav enlaza a /mi-cuenta/notificaciones. */
+  const unread = await leerNoLeidasMiembro(session.id).catch(() => 0);
 
   return (
     <DkToastProvider>
       <AutoSiteHeader />
       <main className="min-h-screen bg-dk-crema text-dk-cafe">
-        <MemberShell active="conversaciones" pathname="/mi-cuenta/conversaciones">
+        <MemberShell active="conversaciones" pathname="/mi-cuenta/conversaciones" unread={unread}>
           <MemberPageHeader
             kicker="Red Holística"
             title="Conversaciones"

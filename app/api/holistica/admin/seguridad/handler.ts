@@ -23,11 +23,14 @@ export async function GET() {
   if (!auth.ok) return auth.response;
   const db = await cargarDbMensajeria();
   if (!db) return errorApi(503, "La base de mensajería aún no está disponible.", "SIN_BASE");
-  const [reportes, bloqueadas, activas, mensajes] = await Promise.all([
+  const [reportes, bloqueadas, activas, mensajes, notificacionesTotal, notificacionesSinLeer] = await Promise.all([
     listarReportesSeguridad(db),
     (db.matchConversation as MensajeriaDb["matchConversation"]).findMany?.({ where: { status: "BLOCKED" }, take: 100 }).catch(() => []) ?? Promise.resolve([]),
     (db.matchConversation as MensajeriaDb["matchConversation"]).findMany?.({ where: { status: "ACTIVE" }, take: 100 }).catch(() => []) ?? Promise.resolve([]),
     db.matchMessage.count?.({ where: { status: "PUBLISHED" } }).catch(() => 0) ?? Promise.resolve(0),
+    /* PR 5: contador operativo de HolisticNotification (solo agregados). */
+    db.holisticNotification?.count?.({}).catch(() => 0) ?? Promise.resolve(0),
+    db.holisticNotification?.count?.({ where: { readAt: null } }).catch(() => 0) ?? Promise.resolve(0),
   ]);
   return okApi({
     ok: true,
@@ -35,6 +38,8 @@ export async function GET() {
     bloqueadas: bloqueadas.length,
     activas: activas.length,
     mensajesPublicados: mensajes,
+    notificacionesTotal,
+    notificacionesSinLeer,
   });
 }
 
