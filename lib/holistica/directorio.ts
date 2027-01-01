@@ -18,6 +18,8 @@ export type ProfesionalPublico = {
   description: string;
   bookingUrl: string | null;
   schedule: unknown;
+  /** PR 7C · «Verificada» solo si una casa verificada comparte correo y ciudad. */
+  verificada: boolean;
 };
 
 const lista = (valor: unknown): string[] =>
@@ -36,6 +38,7 @@ export function aProfesionalPublico(fila: Record<string, unknown>): ProfesionalP
     description: String(fila.description ?? ""),
     bookingUrl: fila.bookingUrl == null ? null : String(fila.bookingUrl),
     schedule: fila.schedule,
+    verificada: fila.verificada === true,
   };
 }
 
@@ -56,9 +59,23 @@ export async function cargarProfesionalesAprobados(): Promise<ProfesionalPublico
       select: {
         id: true, name: true, kind: true, city: true, stateRegion: true, country: true,
         focus: true, practices: true, description: true, bookingUrl: true, schedule: true,
+        // Solo para el cruce interno; nunca se devuelve.
+        contactEmail: true,
       },
     });
-    return filas.map(aProfesionalPublico);
+    // PR 7C · casas verificadas: cruce por correo y ciudad, sin exponer ningún dato de contacto.
+    const casasVerificadas = await (prisma as unknown as {
+      holisticHouse: { findMany(args: Record<string, unknown>): Promise<Array<Record<string, unknown>>> };
+    }).holisticHouse.findMany({ where: { isVerified: true }, select: { city: true, contactEmail: true }, take: 500 });
+    const verificadas = new Set(
+      casasVerificadas.map((c) => `${String(c.contactEmail ?? "").toLowerCase()}|${String(c.city ?? "").toLowerCase()}`),
+    );
+    return filas.map((fila) =>
+      aProfesionalPublico({
+        ...fila,
+        verificada: verificadas.has(`${String(fila.contactEmail ?? "").toLowerCase()}|${String(fila.city ?? "").toLowerCase()}`),
+      }),
+    );
   } catch (error) {
     console.warn("[holistica/directorio] Sin lectura de profesionales aprobados:", error);
     return [];

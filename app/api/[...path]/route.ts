@@ -37,6 +37,8 @@ import * as cozyMemory from "../cozy/memory/handler";
 import * as cozyMemoryById from "../cozy/memory/[id]/handler";
 import * as cozyMemoryConsent from "../cozy/memory/consent/handler";
 import * as cozyPreferences from "../cozy/preferences/handler";
+import * as cozyRecomendaciones from "../cozy/recomendaciones/handler";
+import * as herramientasResultados from "../herramientas/resultados/handler";
 import * as academia from "../academia/handler";
 import * as academiaBySlug from "../academia/[slug]/handler";
 import * as academiaEnroll from "../academia/[slug]/enroll/handler";
@@ -224,6 +226,7 @@ const routeHandlers: Record<string, HandlerGroup> = {
   "cozy/memory/[id]": { PATCH: cozyMemoryById.PATCH, DELETE: cozyMemoryById.DELETE },
   "cozy/memory/consent": { GET: cozyMemoryConsent.GET, POST: cozyMemoryConsent.POST },
   "cozy/preferences": { GET: cozyPreferences.GET, PUT: cozyPreferences.PUT },
+  "cozy/recomendaciones": { GET: cozyRecomendaciones.GET },
   // Academia y bitácora (Fase lógica PR C).
   academia: { GET: academia.GET },
   "academia/[slug]": { GET: academiaBySlug.GET },
@@ -246,6 +249,7 @@ const routeHandlers: Record<string, HandlerGroup> = {
   "holistica/match/intereses": { GET: matchIntereses.GET, POST: matchIntereses.POST },
   "holistica/match/admin": { GET: matchAdmin.GET, PATCH: matchAdmin.PATCH },
   "holistica/match/cozy": { GET: matchCozy.GET },
+  "herramientas/resultados": { POST: herramientasResultados.POST },
   // PR 4 · mensajería consciente, avisos propios y cola de seguridad.
   "holistica/match/conversaciones": { GET: matchConversaciones.GET, POST: matchConversaciones.POST },
   "holistica/match/conversaciones/[id]/mensajes": { GET: matchMensajes.GET, POST: matchMensajes.POST },
@@ -340,6 +344,7 @@ function resolveAcademiaJournalEndpoint(path: string[]) {
 function resolveCozyMemberEndpoint(path: string[]) {
   if (path[0] !== "cozy" || path.length < 2) return null;
   if (path[1] === "preferences" && path.length === 2) return { key: "cozy/preferences", params: undefined };
+  if (path[1] === "recomendaciones" && path.length === 2) return { key: "cozy/recomendaciones", params: undefined };
   if (path[1] === "conversations") {
     if (path.length === 2) return { key: "cozy/conversations", params: undefined };
     const id = path[2];

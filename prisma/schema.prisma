@@ -1547,3 +1547,23 @@ model RoomMessage {
   @@index([roomId, createdAt])
   @@index([senderCustomerId, createdAt])
 }
+
+// ==========================================================================
+// PR 7B · Herramientas gratuitas (BLOQUE ADITIVO)
+// --------------------------------------------------------------------------
+// Resultado anónimo de una herramienta pública (rueda, quiz, test). Se guarda
+// SOLO si la persona marca «compartir de forma anónima». `customerId` queda
+// nulo en esta versión: no se asocia a ninguna clienta sin un consentimiento
+// específico futuro. Solo para analítica agregada.
+// Tras fusionar ejecutar: npx prisma generate && npx prisma db push
+// ==========================================================================
+model ToolResult {
+  id         String   @id @default(cuid())
+  toolSlug   String
+  customerId String?
+  payload    Json
+  createdAt  DateTime @default(now())
+
+  @@index([toolSlug, createdAt])
+  @@index([customerId])
+}

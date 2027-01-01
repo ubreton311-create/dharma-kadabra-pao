@@ -99,6 +99,7 @@ export function UnirseComoCasa({
                 return (
                   <li key={pro.id}>
                     <span className="rh-tag rh-tag-claro">Perfil aprobado</span>
+                    {pro.verificada ? <span className="rh-tag rh-tag-claro">Verificada</span> : null}
                     <b className="rh-serif">{pro.name}</b>
                     <small>
                       {[pro.city, pro.stateRegion, pro.country].filter(Boolean).join(", ") || "Ciudad por confirmar"}
